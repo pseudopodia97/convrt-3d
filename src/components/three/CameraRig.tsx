@@ -1,0 +1,153 @@
+"use client";
+
+import { CameraControls } from "@react-three/drei";
+import { useFrame, useThree } from "@react-three/fiber";
+import gsap from "gsap";
+import { useEffect, useRef } from "react";
+import { Vector3 } from "three";
+import {
+  buildCameraPath,
+  flightDuration,
+  type CameraPath,
+  type CameraPose,
+} from "@/lib/geometry/cameraPath";
+import { useViewerStore, type ViewMode } from "@/store/useViewerStore";
+import type { Vec3 } from "@/types/project";
+import { registerCamera, type FlightRequest } from "./cameraApi";
+
+/** In ROOM mode the orbit target sits just ahead of the eye, so dragging looks around in place. */
+const LOOK_DISTANCE = 0.05;
+
+const LIMITS: Record<ViewMode, { min: number; max: number; minPolar: number; maxPolar: number }> = {
+  TOWER: { min: 45, max: 260, minPolar: 0.35, maxPolar: Math.PI / 2 - 0.04 },
+  DOLLHOUSE: { min: 5, max: 32, minPolar: 0.1, maxPolar: Math.PI / 2 - 0.12 },
+  ROOM: { min: LOOK_DISTANCE, max: LOOK_DISTANCE, minPolar: 0.6, maxPolar: 2.4 },
+};
+
+interface Flight {
+  path: CameraPath;
+  mode: ViewMode;
+  to: CameraPose;
+  progress: { t: number };
+  tween: gsap.core.Tween;
+}
+
+interface CameraRigProps {
+  initialPose: CameraPose;
+  initialMode: ViewMode;
+}
+
+export function CameraRig({ initialPose, initialMode }: CameraRigProps) {
+  const controls = useRef<CameraControls>(null);
+  const flight = useRef<Flight | null>(null);
+  const scratch = useRef({ position: new Vector3(), direction: new Vector3() });
+  const domElement = useThree((s) => s.gl.domElement);
+  const start = useRef({ pose: initialPose, mode: initialMode });
+  /** Set by the mount effect; the frame loop calls it once a flight reaches its end. */
+  const settleRef = useRef<(pose: CameraPose, mode: ViewMode) => void>(() => {});
+
+  useEffect(() => {
+    const c = controls.current;
+    if (!c) return;
+    const { setTransitioning, setViewMode } = useViewerStore.getState();
+
+    const release = () => {
+      Object.assign(c, { minDistance: 0, maxDistance: Infinity, minPolarAngle: 0, maxPolarAngle: Math.PI });
+    };
+
+    const settle = ({ position, target }: CameraPose, mode: ViewMode) => {
+      release();
+      const eye = new Vector3(...position);
+      const look = new Vector3(...target);
+      if (mode === "ROOM") look.sub(eye).setLength(LOOK_DISTANCE).add(eye);
+      void c.setLookAt(...eye.toArray(), ...look.toArray(), false);
+      c.normalizeRotations();
+
+      const limit = LIMITS[mode];
+      Object.assign(c, {
+        minDistance: limit.min,
+        maxDistance: limit.max,
+        minPolarAngle: limit.minPolar,
+        maxPolarAngle: limit.maxPolar,
+        // Negative speeds make a drag pull the view, as in a panorama.
+        azimuthRotateSpeed: mode === "ROOM" ? -0.35 : 0.8,
+        polarRotateSpeed: mode === "ROOM" ? -0.35 : 0.8,
+        truckSpeed: 0,
+        smoothTime: 0.35,
+        draggingSmoothTime: 0.16,
+        enabled: true,
+      });
+      setViewMode(mode);
+      setTransitioning(false);
+    };
+
+    const currentPose = (): CameraPose => ({
+      position: c.getPosition(new Vector3(), false).toArray() as Vec3,
+      target: c.getTarget(new Vector3(), false).toArray() as Vec3,
+    });
+
+    const fly = ({ to, mode, waypoints = [] }: FlightRequest) => {
+      const interrupted = flight.current !== null;
+      flight.current?.tween.kill();
+      flight.current = null;
+      gsap.killTweensOf(domElement);
+      c.enabled = false;
+      setTransitioning(true);
+
+      if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        gsap
+          .timeline()
+          .to(domElement, { opacity: 0, duration: 0.18 })
+          .add(() => settle(to, mode))
+          .to(domElement, { opacity: 1, duration: 0.25 });
+        return;
+      }
+
+      const from = currentPose();
+      release();
+      const path = buildCameraPath(from, waypoints, to);
+      const progress = { t: 0 };
+      // A redirected flight is already moving, so it skips the slow start.
+      const ease = gsap.parseEase(interrupted ? "sine.out" : "sine.inOut");
+      flight.current = {
+        path,
+        mode,
+        to,
+        progress,
+        tween: gsap.to(progress, {
+          t: 1,
+          duration: flightDuration(path, ease),
+          ease,
+        }),
+      };
+    };
+
+    settle(start.current.pose, start.current.mode);
+    const unregister = registerCamera({ fly, position: () => currentPose().position });
+
+    settleRef.current = settle;
+    return () => {
+      unregister();
+      flight.current?.tween.kill();
+      flight.current = null;
+      gsap.killTweensOf(domElement);
+      setTransitioning(false);
+    };
+  }, [domElement]);
+
+  useFrame(() => {
+    const f = flight.current;
+    const c = controls.current;
+    if (!f || !c) return;
+    if (f.progress.t >= 1) {
+      flight.current = null;
+      settleRef.current(f.to, f.mode);
+      return;
+    }
+    const { position: p, direction: d } = scratch.current;
+    f.path.sample(f.progress.t, p, d);
+    void c.setLookAt(p.x, p.y, p.z, p.x + d.x, p.y + d.y, p.z + d.z, false);
+  }, -2); // Before CameraControls updates, so there's no frame of lag.
+
+  return <CameraControls ref={controls} makeDefault />;
+}

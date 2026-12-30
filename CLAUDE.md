@@ -27,7 +27,7 @@ Plan geometry is in meters. Plan `[x, y]` maps to world `[x, 0, y]`; Y is up. `O
 
 - Never call `setState` inside `useFrame`. Use refs or `useViewerStore.getState()`.
 - `<Canvas>` lives in a `"use client"` module loaded with `next/dynamic` and `ssr: false`.
-- Keep `dpr={[1, 2]}`. Use `InstancedMesh` for anything repeated. Share geometries and materials.
+- Never render above 2x pixel ratio. `AdaptiveResolution` starts at 1.75 and steps down until the scene holds 60 fps. Use `InstancedMesh` for anything repeated. Share geometries and materials.
 - Tone mapping happens only in `PostFX.tsx`, never on the renderer.
 - Bloom: lit surfaces stay at or below 1.0 in HDR; glowing materials start at 4. That gap keeps walls from blooming.
 - Transmission glass is for close-ups only; each use re-renders the scene.
