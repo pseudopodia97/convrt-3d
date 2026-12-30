@@ -6,9 +6,9 @@ import { useViewerStore } from "@/store/useViewerStore";
 export function TopBar({ name, detail }: { name: string; detail: string }) {
   return (
     <header className="flex items-start justify-between gap-3">
-      <div className="glass min-w-0 rounded-2xl px-4 py-3 sm:px-6 sm:py-5">
-        <h1 className="font-display text-xl sm:text-3xl">{name}</h1>
-        <p className="mt-1 text-sm text-stone">{detail}</p>
+      <div className="glass min-w-0 rounded-2xl px-4 py-3 sm:px-6 sm:py-5 short:py-2">
+        <h1 className="font-display text-xl sm:text-3xl short:text-xl">{name}</h1>
+        <p className="mt-1 text-sm text-stone short:hidden">{detail}</p>
       </div>
       <div className="pointer-events-auto flex shrink-0 items-center gap-2">
         <Link

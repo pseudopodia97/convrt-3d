@@ -44,7 +44,7 @@ export function UnitInspector({ project }: { project: TowerProject }) {
   return (
     <section
       aria-label={`Home ${unit.unitId}`}
-      className="glass pointer-events-auto flex max-h-[46dvh] w-full flex-col self-end rounded-2xl sm:max-h-full sm:w-88"
+      className="glass pointer-events-auto flex max-h-[46dvh] w-full max-w-full flex-col self-end rounded-2xl sm:max-h-full sm:w-88 short:overflow-y-auto"
     >
       <div className="border-b border-line p-4 sm:p-5">
         <button
@@ -70,7 +70,7 @@ export function UnitInspector({ project }: { project: TowerProject }) {
         </p>
       </div>
 
-      <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto p-4 sm:p-5">
+      <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto p-4 sm:p-5 short:flex-none short:overflow-visible">
         {!open && (
           <p role="status" className="text-sm text-gold">
             Opening the home…

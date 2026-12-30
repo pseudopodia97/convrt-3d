@@ -1,5 +1,8 @@
 @import "tailwindcss";
 
+/** Too low for a panel and the control bars together, such as a phone on its side. */
+@custom-variant short (@media (max-height: 560px));
+
 @theme inline {
   --color-ink: #0e0d0c;
   --color-ivory: #f4efe6;

@@ -38,9 +38,9 @@ export function FloorPanel({ project }: { project: TowerProject }) {
   return (
     <section
       aria-label="Selected floor"
-      className="glass pointer-events-auto flex max-h-[42dvh] w-full flex-col self-end rounded-2xl sm:max-h-full sm:w-80"
+      className="glass pointer-events-auto flex max-h-[42dvh] w-full max-w-full flex-col self-end rounded-2xl sm:max-h-full sm:w-80"
     >
-      <div className="flex items-start justify-between gap-2 border-b border-line p-4 pr-2">
+      <div className="flex items-start justify-between gap-2 border-b border-line p-4 pr-2 short:py-2">
         <div aria-live="polite">
           <h2 className="font-display text-2xl leading-tight">Floor {floor}</h2>
           <p className="mt-1 text-sm text-stone">{summary.availability}</p>

@@ -31,6 +31,13 @@ export function unitsOnFloor(units: UnitInstance[], floor: number) {
     .sort((a, b) => a.unitId.localeCompare(b.unitId, "en", { numeric: true }));
 }
 
+/** The home to open for a whole floor: the first available one that fits the filters, if any. */
+export function homeToOpen(units: UnitInstance[], homes: Homes, floor: number, f: UnitFilters) {
+  const here = unitsOnFloor(units, floor);
+  const available = here.filter((u) => u.status === "AVAILABLE");
+  return filterUnits(available, homes, f)[0] ?? available[0] ?? here[0];
+}
+
 export interface FloorSummary {
   floor: number;
   /** For example "3 BHK and 4 BHK". */

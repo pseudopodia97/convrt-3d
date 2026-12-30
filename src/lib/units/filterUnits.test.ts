@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import { homeOutline } from "@/lib/geometry/towerLayout";
 import { flagshipProject } from "@/lib/seed/flagshipProject";
-import { filterUnits, floorSummary, formatPrice, NO_FILTERS, unitsOnFloor } from "./filterUnits";
+import { filterUnits, floorSummary, formatPrice, homeToOpen, NO_FILTERS, unitsOnFloor } from "./filterUnits";
 
 const { units } = flagshipProject;
 const homes = flagshipProject.floorPlanTemplates.map(homeOutline);
@@ -17,6 +17,15 @@ test("filters combine", () => {
     both.every((u) => u.templateId === "tpl-4bhk" && u.status === "AVAILABLE" && u.priceINR <= maxPrice),
   ).toBe(true);
   expect(filterUnits(units, homes, { ...NO_FILTERS, maxPrice: 1 })).toEqual([]);
+});
+
+test("opening a floor picks its first available home", () => {
+  const floor = unitsOnFloor(units, 14).map((u, i) => ({ ...u, status: i === 0 ? ("SOLD" as const) : ("AVAILABLE" as const) }));
+  expect(homeToOpen(floor, homes, 14, NO_FILTERS)?.unitId).toBe("1402");
+  expect(homeToOpen(floor, homes, 14, { ...NO_FILTERS, bhk: "4 BHK" })?.unitId).toBe("1403");
+  const sold = floor.map((u) => ({ ...u, status: "SOLD" as const }));
+  expect(homeToOpen(sold, homes, 14, NO_FILTERS)?.unitId).toBe("1401");
+  expect(homeToOpen(units, homes, 99, NO_FILTERS)).toBeUndefined();
 });
 
 test("floor summaries describe the homes on a floor", () => {

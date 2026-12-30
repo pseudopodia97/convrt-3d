@@ -51,6 +51,9 @@ Plan geometry is in meters. Plan `[x, y]` maps to world `[x, 0, y]`; Y is up. `O
 
 - `HomeStage` opens a home at its real position in the tower. `interior.open` runs 0 to 1: `setOpening` lifts and dissolves what is above, then melts the rest into the backdrop. Wrap every new tower or site material in `openable`, or it will stay visible.
 - `warmUp` compiles and draws each material off screen before the flight. Without it the first entry freezes for about 2 s.
+- Two ways in, both through `enterHome`: a unit row, or a double click on a floor (`homeToOpen` picks the home). Any flight is brought to rest with `hold` first, because building a home stalls the page for a moment.
+- `lib/geometry/framing.ts` places the camera by the space the inspector leaves clear. Change `PANEL` there if the inspector's width changes.
+- `short:` is a Tailwind variant for screens under 560 px high, where open panels replace the control bars.
 - `lib/interior/shell.ts` turns a plan into walls (three-bvh-csg), floors (earcut), doors, windows and balconies. `fitOpenings` first walls up windows that face a neighbour, and makes panes full height on glass towers.
 - `lib/interior/furniture.ts` is the catalog. Pieces are drawn with `Kit`, which merges everything into one mesh per material. Add new `assetType`s there or in `MODELS`.
 - `RoomLamps` always mounts six lamps and two downlights, used or not, so every home shares the same shaders.

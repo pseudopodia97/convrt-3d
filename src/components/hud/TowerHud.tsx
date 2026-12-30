@@ -16,7 +16,7 @@ export function TowerHud({ project }: { project: TowerProject }) {
   const available = units.filter((u) => u.status === "AVAILABLE").length;
   const sizes = [...new Set(homes.map((h) => h.bhkLabel))].sort().join(" and ");
   return (
-    <div className="pointer-events-none absolute inset-0 z-10 flex flex-col gap-3 p-3 sm:p-6">
+    <div className="pointer-events-none absolute inset-0 z-10 flex flex-col gap-3 p-3 sm:p-6 short:p-3">
       <TopBar
         name={project.name}
         detail={`${sizes} homes in ${location.city}. ${available} of ${units.length} available.`}
@@ -25,9 +25,9 @@ export function TowerHud({ project }: { project: TowerProject }) {
         <FloorPanel project={project} />
         <UnitInspector project={project} />
       </div>
-      {/* On phones the open floor takes this space, so the tower stays in view. */}
+      {/* On phones and low screens the open panel takes this space. */}
       <div
-        className={`flex flex-wrap items-end justify-between gap-3 *:pointer-events-auto ${floorOpen || inHome ? "max-sm:hidden" : ""}`}
+        className={`flex flex-wrap items-end justify-between gap-3 *:pointer-events-auto ${floorOpen || inHome ? "max-sm:hidden short:hidden" : ""}`}
       >
         {!inHome && <TowerFilterBar project={project} />}
         <LightingControls sunPath={!inHome} />

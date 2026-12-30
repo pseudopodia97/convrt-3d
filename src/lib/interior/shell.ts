@@ -142,8 +142,12 @@ function addSkirting(kit: Kit, plan: FloorPlanTemplate, wall: Wall, openings: Op
   }
 }
 
-/** Glass rail along every side of a balcony that isn't against the home. */
+/** Depth of the warm glow that the edge light throws across the deck. */
+const EDGE_GLOW = 0.75;
+
+/** Glass rail, lit along its foot, on every side of a balcony that isn't against the home. */
 function addBalcony(kit: Kit, plan: FloorPlanTemplate, polygon: Vec2[]) {
+  const centre = [0, 1].map((k) => polygon.reduce((sum, p) => sum + p[k], 0) / polygon.length);
   polygon.forEach((a, i) => {
     const b = polygon[(i + 1) % polygon.length];
     const length = Math.hypot(b[0] - a[0], b[1] - a[1]);
@@ -159,6 +163,16 @@ function addBalcony(kit: Kit, plan: FloorPlanTemplate, polygon: Vec2[]) {
       for (let x = 0; x <= length + 0.01; x += length / Math.ceil(length / 1.8)) {
         kit.box("bronze", [0.03, 1.03, 0.03], [x, 0.52, 0]);
       }
+      const across = (a[1] - b[1]) * (centre[0] - middle[0]) + (b[0] - a[0]) * (centre[1] - middle[1]);
+      const inward = Math.sign(across);
+      kit.box("ledWarm", [length - 0.08, 0.016, 0.018], [length / 2, 0.026, inward * 0.036]);
+      kit.card(
+        "warmWash",
+        length - 0.08,
+        EDGE_GLOW,
+        [length / 2, 0.014, inward * (EDGE_GLOW / 2 + 0.03)],
+        [-Math.PI / 2, 0, inward > 0 ? Math.PI : 0],
+      );
     });
   });
 }

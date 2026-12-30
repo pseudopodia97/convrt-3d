@@ -11,6 +11,8 @@ export interface FlightRequest {
 
 export interface CameraApi {
   fly: (request: FlightRequest) => void;
+  /** Eases any flight to a stop, then calls back. Calls back at once if the camera is still. */
+  hold: (onStill: () => void) => void;
   /** Current camera position, for callers that choose a route. */
   position: () => Vec3;
 }

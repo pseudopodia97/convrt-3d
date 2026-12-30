@@ -5,13 +5,16 @@ import { useFrame, type ThreeEvent } from "@react-three/fiber";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Matrix4, Quaternion, Vector3, type InstancedMesh } from "three";
 import { floorLevel, type Rect, type TowerLayout, type TowerProject } from "@/lib/geometry/towerLayout";
-import { filterUnits, floorSummary, isFiltering } from "@/lib/units/filterUnits";
+import { filterUnits, floorSummary, homeToOpen, isFiltering } from "@/lib/units/filterUnits";
 import { useViewerStore } from "@/store/useViewerStore";
 import type { Vec3 } from "@/types/project";
 import { stepFloors, stepNight, type FloorTargets } from "./towerState";
 
 /** Pointer travel in pixels beyond which a press counts as a drag, not a click. */
 const DRAG = 6;
+/** Longest gap in ms, and furthest apart in pixels, for two clicks or taps to be a double one. */
+const DOUBLE_MS = 500;
+const DOUBLE_PX = 14;
 
 /**
  * Invisible boxes, one per block on each floor, that turn pointer events into floors. They follow
@@ -104,12 +107,26 @@ export function FloorHitboxes({ layout, project }: { layout: TowerLayout; projec
     state.setHoveredFloor(floor);
   };
 
+  // The first click already sets the tower moving, so a double click opens the floor that one hit.
+  // Timed here because not every phone browser sends a double-click event.
+  const first = useRef<{ floor: number; at: number; x: number; y: number } | null>(null);
   const click = (e: ThreeEvent<MouseEvent>) => {
     const state = useViewerStore.getState();
-    if (e.delta > DRAG || e.instanceId === undefined || state.isTransitioning || state.selectedUnitId) return;
+    if (e.delta > DRAG || e.instanceId === undefined || state.selectedUnitId) return;
     e.stopPropagation();
+    const { timeStamp: at, clientX: x, clientY: y } = e.nativeEvent;
+    const before = first.current;
+    first.current = null;
+    if (before && at - before.at < DOUBLE_MS && Math.hypot(x - before.x, y - before.y) < DOUBLE_PX) {
+      const home = homeToOpen(project.units, project.homes, before.floor, state.filters);
+      if (home) state.enterHome(home.unitId);
+      return;
+    }
+    if (state.isTransitioning) return;
+    const { floor } = boxes[e.instanceId];
+    first.current = { floor, at, x, y };
     leave();
-    state.setSelectedFloor(boxes[e.instanceId].floor);
+    state.setSelectedFloor(floor);
   };
 
   const summary = anchor && floorSummary(project.units, project.homes, anchor.floor);
@@ -134,6 +151,7 @@ export function FloorHitboxes({ layout, project }: { layout: TowerLayout; projec
             <p className={summary.available ? "text-sm text-gold" : "text-sm text-stone"}>
               {summary.availability}
             </p>
+            {summary.homes !== "No homes" && <p className="mt-1.5 text-sm text-ivory/80">Double-click to look inside</p>}
           </div>
         </Html>
       )}

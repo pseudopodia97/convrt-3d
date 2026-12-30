@@ -20,7 +20,7 @@ const LOOK_DISTANCE = 0.05;
 
 const LIMITS: Record<ViewMode, { min: number; max: number; minPolar: number; maxPolar: number }> = {
   TOWER: { min: 45, max: 260, minPolar: 0.35, maxPolar: Math.PI / 2 - 0.04 },
-  DOLLHOUSE: { min: 5, max: 64, minPolar: 0.1, maxPolar: Math.PI / 2 - 0.12 },
+  DOLLHOUSE: { min: 5, max: 90, minPolar: 0.1, maxPolar: Math.PI / 2 - 0.12 },
   ROOM: { min: LOOK_DISTANCE, max: LOOK_DISTANCE, minPolar: 0.6, maxPolar: 2.4 },
 };
 
@@ -30,7 +30,12 @@ interface Flight {
   to: CameraPose;
   progress: { t: number };
   tween: gsap.core.Tween;
+  /** Being eased to a stop. */
+  held?: gsap.core.Tween;
 }
+
+/** Seconds a held flight takes to stop. */
+const HOLD = 0.3;
 
 /** Nearest visible distance. A larger value outdoors keeps far surfaces from flickering. */
 const NEAR: Record<ViewMode, number> = { TOWER: 1, DOLLHOUSE: 0.2, ROOM: 0.04 };
@@ -103,16 +108,30 @@ export function CameraRig({ initialPose, initialMode, towerOrbit }: CameraRigPro
       setTransitioning(false);
     };
 
-    const currentPose = (): CameraPose => ({
-      position: c.getPosition(new Vector3(), false).toArray() as Vec3,
-      target: c.getTarget(new Vector3(), false).toArray() as Vec3,
-    });
+    const currentPose = (): CameraPose => {
+      const position = c.getPosition(new Vector3(), false);
+      const target = c.getTarget(new Vector3(), false);
+      if (flight.current) {
+        // Flights only set a direction, with the target 1 m ahead. The next flight needs the real
+        // subject, or it would look past the tower, so push the target out to the same distance.
+        const reach = position.distanceTo(new Vector3(...flight.current.to.target));
+        target.sub(position).setLength(reach).add(position);
+      }
+      return { position: position.toArray() as Vec3, target: target.toArray() as Vec3 };
+    };
 
-    const fly = ({ to, mode, waypoints = [], look }: FlightRequest) => {
-      const interrupted = flight.current !== null;
+    let fade: gsap.core.Timeline | null = null;
+    const drop = () => {
+      flight.current?.held?.kill();
       flight.current?.tween.kill();
       flight.current = null;
-      gsap.killTweensOf(domElement);
+    };
+
+    const fly = ({ to, mode, waypoints = [], look }: FlightRequest) => {
+      const from = currentPose();
+      const interrupted = flight.current !== null && !flight.current.held;
+      drop();
+      fade?.kill();
       c.enabled = false;
       setTransitioning(true);
       setNear(Math.min(NEAR[mode], NEAR[useViewerStore.getState().viewMode]));
@@ -120,7 +139,7 @@ export function CameraRig({ initialPose, initialMode, towerOrbit }: CameraRigPro
       setViewMode(mode);
 
       if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-        gsap
+        fade = gsap
           .timeline()
           .to(domElement, { opacity: 0, duration: 0.18 })
           .add(() => settle(to, mode))
@@ -128,7 +147,6 @@ export function CameraRig({ initialPose, initialMode, towerOrbit }: CameraRigPro
         return;
       }
 
-      const from = currentPose();
       release();
       const path = buildCameraPath(from, waypoints, to, look);
       const progress = { t: 0 };
@@ -147,15 +165,21 @@ export function CameraRig({ initialPose, initialMode, towerOrbit }: CameraRigPro
       };
     };
 
+    const hold = (onStill: () => void) => {
+      const f = flight.current;
+      if (!f) return onStill();
+      f.held?.kill();
+      f.held = gsap.to(f.tween, { timeScale: 0, duration: HOLD, ease: "none", onComplete: onStill });
+    };
+
     settle(start.current.pose, start.current.mode);
-    const unregister = registerCamera({ fly, position: () => currentPose().position });
+    const unregister = registerCamera({ fly, hold, position: () => currentPose().position });
 
     settleRef.current = settle;
     return () => {
       unregister();
-      flight.current?.tween.kill();
-      flight.current = null;
-      gsap.killTweensOf(domElement);
+      drop();
+      fade?.kill();
       setTransitioning(false);
     };
   }, [domElement]);
