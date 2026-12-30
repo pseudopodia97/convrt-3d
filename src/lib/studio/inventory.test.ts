@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import { flagshipProject } from "@/lib/seed/flagshipProject";
 import {
-  assignPlans, changePrices, committedChanges, floorGroups, inventorySchema, MAX_PRICE, nextSuffix, signature, slotsOf, sortUnits,
+  assignPlans, changePrices, committedChanges, fillTower, floorGroups, inventorySchema, MAX_PRICE, nextSuffix, signature, slotsOf, sortUnits, swapPlan,
 } from "./inventory";
 
 const { units, floorPlanTemplates: plans } = flagshipProject;
@@ -68,4 +68,29 @@ test("duplicate numbers, missing prices and an empty tower are refused", () => {
   expect(inventorySchema.safeParse([units[0], units[0]]).success).toBe(false);
   expect(inventorySchema.safeParse([{ ...units[0], priceINR: NaN }]).success).toBe(false);
   expect(inventorySchema.safeParse([]).success).toBe(false);
+});
+
+test("a new plan can take over the whole tower", () => {
+  const own = [...plans, { id: "own", areaSqFt: 1200 }];
+  const after = fillTower(units, own, 10, { own: 6 }, 9000);
+  expect(after).toHaveLength(60);
+  expect(new Set(after.map((u) => u.templateId))).toEqual(new Set(["own"]));
+  expect(new Set(after.map((u) => u.priceINR))).toEqual(new Set([10_800_000]));
+  expect(slotsOf(after, 1).map((s) => s.suffix)).toEqual(["01", "02", "03", "04", "05", "06"]);
+  expect(new Set(slotsOf(after, 1).slice(0, 4).map((s) => s.facing)).size).toBe(4);
+  expect(fillTower([], own, 3, { own: 2 }, 9000)).toHaveLength(6);
+});
+
+test("homes that stay keep their number, side and price when others are added", () => {
+  const same = { [three]: 2, [four]: 2 };
+  expect(fillTower(units, plans, 28, same, 1)).toEqual(sortUnits(units));
+  const more = fillTower(units, plans, 28, { ...same, [three]: 3 }, 9000);
+  expect(more.filter((u) => !u.unitId.endsWith("05"))).toEqual(sortUnits(units));
+});
+
+test("swapping a plan moves only its homes", () => {
+  const after = swapPlan(units, plans, three, four);
+  expect(after.every((u) => u.templateId === four)).toBe(true);
+  expect(after.filter((_, i) => units[i].templateId === four)).toEqual(units.filter((u) => u.templateId === four));
+  expect(after.map((u) => u.status)).toEqual(units.map((u) => u.status));
 });

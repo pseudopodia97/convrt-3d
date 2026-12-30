@@ -3,10 +3,11 @@
 import { Plus } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useRef, useState, useTransition, type FormEvent, type ReactNode, type RefObject } from "react";
+import { useRef, useState, useTransition, type FormEvent, type RefObject } from "react";
 import { embedCode } from "@/lib/studio/share";
 import { createProject, deleteProject, duplicateProject } from "@/app/studio/actions";
 import { CopyButton } from "./CopyButton";
+import { Dialog } from "./Dialog";
 
 interface ProjectRow {
   id: string;
@@ -49,7 +50,7 @@ export function ProjectList({ projects, origin }: { projects: ProjectRow[]; orig
       </div>
       {error && !doomed && <p role="alert" className="mt-4 text-sm">{error}</p>}
       {projects.length === 0 ? (
-        <p className="mt-10 text-stone">No projects yet. Create one to start with a ready-made tower.</p>
+        <p className="mt-10 text-stone">No projects yet. Create one to start.</p>
       ) : (
         <ul className="mt-8 divide-y divide-line border-y border-line">
           {projects.map((p) => (
@@ -130,14 +131,16 @@ function NewProject({ dialog }: { dialog: RefObject<HTMLDialogElement | null> })
   const submit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const data = new FormData(e.currentTarget);
+    const plans = data.get("plans") === "DEMO" ? "DEMO" : "OWN";
     start(async () => {
       const result = await createProject({
+        plans,
         name: String(data.get("name")),
         city: String(data.get("city")),
         towerFloors: Number(data.get("towerFloors")),
       }).catch(() => ({ error: FAILED }));
       if ("error" in result) return setError(result.error);
-      router.push(`/studio/${result.id}`);
+      router.push(plans === "OWN" ? `/studio/${result.id}/plans` : `/studio/${result.id}`);
       // Next.js keeps this page alive behind the editor, open dialogs included.
       dialog.current?.close();
     });
@@ -152,9 +155,6 @@ function NewProject({ dialog }: { dialog: RefObject<HTMLDialogElement | null> })
         form.current?.reset();
       }}
     >
-      <p className="mt-2 text-sm text-stone">
-        Starts with the demo&apos;s 3 and 4 BHK floor plans and its prices, four homes to a floor.
-      </p>
       <form ref={form} onSubmit={submit} className="mt-5 flex flex-col gap-4 text-sm text-stone">
         <label>
           Project name
@@ -168,6 +168,17 @@ function NewProject({ dialog }: { dialog: RefObject<HTMLDialogElement | null> })
           Floors
           <input name="towerFloors" type="number" required min={1} max={120} defaultValue={20} className="field" />
         </label>
+        <fieldset className="flex flex-col gap-2">
+          <legend className="mb-2">Floor plans</legend>
+          <label className="flex items-start gap-3">
+            <input type="radio" name="plans" value="OWN" defaultChecked className="mt-1 accent-gold" />
+            <span><span className="text-ivory">My own</span><br />Add them from an image or draw them, then fill the tower.</span>
+          </label>
+          <label className="flex items-start gap-3">
+            <input type="radio" name="plans" value="DEMO" className="mt-1 accent-gold" />
+            <span><span className="text-ivory">Demo plans</span><br />A finished tower of 3 and 4 BHK homes to look around.</span>
+          </label>
+        </fieldset>
         {error && <p role="alert" className="text-ivory">{error}</p>}
         <div className="mt-2 flex justify-end gap-2">
           <button type="button" onClick={() => dialog.current?.close()} className={`${action} text-ivory`}>Cancel</button>
@@ -177,24 +188,5 @@ function NewProject({ dialog }: { dialog: RefObject<HTMLDialogElement | null> })
         </div>
       </form>
     </Dialog>
-  );
-}
-
-function Dialog({ dialog, title, onClose, children }: {
-  dialog: RefObject<HTMLDialogElement | null>;
-  title: string;
-  onClose: () => void;
-  children: ReactNode;
-}) {
-  return (
-    <dialog
-      ref={dialog}
-      onClose={onClose}
-      aria-label={title}
-      className="glass m-auto w-[min(26rem,calc(100vw-1.5rem))] rounded-2xl p-6 text-ivory backdrop:bg-ink/60"
-    >
-      <h2 className="font-display text-2xl wrap-anywhere">{title}</h2>
-      {children}
-    </dialog>
   );
 }

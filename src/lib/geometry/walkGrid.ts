@@ -246,6 +246,8 @@ export function balconyDoor(plan: FloorPlanTemplate, openings: Opening[]): Balco
       const beside = onWall(wall, (from + to) / 2, side * 0.4);
       const inside = onWall(wall, (from + to) / 2, side * -0.4);
       if (!onBalcony(beside) || !isIndoors(plan, inside)) continue;
+      // Only the bottom of a plan faces out of the tower. Any other way, neighbours may stand in the path.
+      if (beside[1] - gap[1] < 0.2) continue;
       return { gap, out: [(beside[0] - gap[0]) / 0.4, (beside[1] - gap[1]) / 0.4] };
     }
   }

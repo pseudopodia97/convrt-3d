@@ -66,6 +66,13 @@ export function nextSuffix(slots: Slot[]) {
 
 type Plan = { id: string; areaSqFt: number };
 
+/** Rupees per sq ft in a tower that has no prices yet. */
+const USUAL_RATE = 10_000;
+// An unfinished plan has no area.
+const areaOf = (id: string, plans: Plan[]) => plans.find((p) => p.id === id)?.areaSqFt || 1000;
+const priceAt = (rate: number, templateId: string, plans: Plan[]) =>
+  Math.min(MAX_PRICE, Math.max(1, Math.round((rate * areaOf(templateId, plans)) / 10_000) * 10_000));
+
 /** The price of the nearest home with the same plan, or the nearest home's rate per sq ft. */
 function likelyPrice(units: UnitInstance[], plans: Plan[], templateId: string, floor: number) {
   const nearest = (list: UnitInstance[]) =>
@@ -75,17 +82,58 @@ function likelyPrice(units: UnitInstance[], plans: Plan[], templateId: string, f
     );
   const same = nearest(units.filter((u) => u.templateId === templateId));
   if (same) return same.priceINR;
-  const area = (id: string) => plans.find((p) => p.id === id)?.areaSqFt ?? 1000;
   const other = nearest(units);
-  const rate = other ? other.priceINR / area(other.templateId) : 10_000;
-  return Math.min(MAX_PRICE, Math.max(1, Math.round((rate * area(templateId)) / 10_000) * 10_000));
+  return priceAt(other ? other.priceINR / areaOf(other.templateId, plans) : USUAL_RATE, templateId, plans);
 }
+
+/** Homes per floor for each plan, by plan id. */
+export type HomesPerFloor = Record<string, number>;
+
+/** The arrangement most floors have. */
+export function usualSlots(units: UnitInstance[], floors: number): Slot[] {
+  const size = (g: FloorGroup) => g.to - g.from;
+  return floorGroups(units, floors).filter((g) => g.slots.length).reduce<FloorGroup | null>((a, b) => (a && size(a) >= size(b) ? a : b), null)?.slots ?? [];
+}
+
+/** Homes already there keep their number and side as far as possible. New ones go on the emptiest side. */
+export function arrange(current: Slot[], perFloor: HomesPerFloor): Slot[] {
+  const left = { ...perFloor };
+  const slots = current.filter((s) => (left[s.templateId] ?? 0) > 0 && left[s.templateId]-- > 0);
+  for (const [templateId, count] of Object.entries(left)) {
+    for (let i = 0; i < count; i++) {
+      const on = (f: Facing) => slots.filter((s) => s.facing === f).length;
+      const facing = (["SOUTH", "NORTH", "EAST", "WEST"] as const).reduce((best, f) => (on(f) < on(best) ? f : best));
+      slots.push({ suffix: nextSuffix(slots), templateId, facing });
+    }
+  }
+  return slots.sort((a, b) => bySuffix(a.suffix, b.suffix));
+}
+
+/** The whole tower with the same homes on every floor. */
+export const fillTower = (units: UnitInstance[], plans: Plan[], floors: number, perFloor: HomesPerFloor, ratePerSqFt: number) =>
+  assignPlans(
+    units.filter((u) => u.floor <= floors),
+    plans,
+    { from: 1, to: floors, slots: arrange(usualSlots(units, floors), perFloor) },
+    ratePerSqFt,
+  );
+
+/** The average price per sq ft, to the nearest ₹100. */
+export function usualRate(units: UnitInstance[], plans: Plan[]) {
+  if (!units.length) return USUAL_RATE;
+  const total = (of: (u: UnitInstance) => number) => units.reduce((sum, u) => sum + of(u), 0);
+  return Math.max(100, Math.round(total((u) => u.priceINR) / total((u) => areaOf(u.templateId, plans)) / 100) * 100);
+}
+
+/** Gives every home that uses one plan another plan, at a likely price for it. */
+export const swapPlan = (units: UnitInstance[], plans: Plan[], from: string, to: string) =>
+  units.map((u) => (u.templateId === from ? { ...u, templateId: to, priceINR: likelyPrice(units, plans, to, u.floor) } : u));
 
 /**
  * Gives floors `from` to `to` these homes. A home whose plan stays the same keeps its price and
- * status. One with a new plan keeps its status and gets a likely price.
+ * status. One with a new plan keeps its status and is priced by `ratePerSqFt`, or gets a likely price.
  */
-export function assignPlans(units: UnitInstance[], plans: Plan[], { from, to, slots }: FloorGroup): UnitInstance[] {
+export function assignPlans(units: UnitInstance[], plans: Plan[], { from, to, slots }: FloorGroup, ratePerSqFt?: number): UnitInstance[] {
   const before = new Map(units.map((u) => [u.unitId, u]));
   const kept = units.filter((u) => u.floor < from || u.floor > to);
   const placed = Array.from({ length: to - from + 1 }, (_, i) => from + i).flatMap((floor) =>
@@ -98,7 +146,7 @@ export function assignPlans(units: UnitInstance[], plans: Plan[], { from, to, sl
         floor,
         templateId,
         status: old?.status ?? "AVAILABLE",
-        priceINR: likelyPrice(units, plans, templateId, floor),
+        priceINR: ratePerSqFt ? priceAt(ratePerSqFt, templateId, plans) : likelyPrice(units, plans, templateId, floor),
         facing,
       };
     }),

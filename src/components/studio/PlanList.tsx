@@ -3,10 +3,11 @@
 import { Plus } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
+import { useRef, useState, useTransition } from "react";
 import { createPlan, deletePlan } from "@/app/studio/actions";
 import { unfinished, type PlanDraft } from "@/lib/studio/plan";
 import type { FloorPlanTemplate } from "@/types/project";
+import { Dialog } from "./Dialog";
 import { EditorHeader } from "./EditorChrome";
 import { PlanFromImage } from "./PlanFromImage";
 import { PlanThumb } from "./PlanThumb";
@@ -25,6 +26,11 @@ export function PlanList({ projectId, plans, homes, roomHeight }: {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
+  const [doomed, setDoomed] = useState<FloorPlanTemplate | null>(null);
+  const [replacement, setReplacement] = useState("");
+  const deleting = useRef<HTMLDialogElement>(null);
+  const others = plans.filter((p) => p !== doomed && !unfinished(p));
+  const doomedHomes = doomed ? (homes[doomed.id] ?? 0) : 0;
 
   const add = (from?: { copyOf: string } | { draft: PlanDraft }) =>
     start(async () => {
@@ -33,10 +39,18 @@ export function PlanList({ projectId, plans, homes, roomHeight }: {
       setError(null);
       router.push(`/studio/${projectId}/plans/${result.id}`);
     });
-  const remove = (plan: FloorPlanTemplate) => {
-    if (!window.confirm(`Delete ${plan.name}? This can't be undone.`)) return;
-    start(async () => setError((await deletePlan(plan.id).catch(() => FAILED))?.error ?? null));
+  const askToDelete = (plan: FloorPlanTemplate) => {
+    setError(null);
+    setDoomed(plan);
+    setReplacement(plans.find((p) => p !== plan && !unfinished(p))?.id ?? "");
+    deleting.current?.showModal();
   };
+  const remove = (plan: FloorPlanTemplate) =>
+    start(async () => {
+      const result = await deletePlan(plan.id, doomedHomes ? replacement : undefined).catch(() => FAILED);
+      setError(result?.error ?? null);
+      if (!result) deleting.current?.close();
+    });
 
   return (
     <>
@@ -50,7 +64,8 @@ export function PlanList({ projectId, plans, homes, roomHeight }: {
           </button>
         </div>
         <PlanFromImage roomHeight={roomHeight} busy={pending} onAdd={(draft) => add({ draft })} />
-        {error && <p role="alert" className="mt-4 text-sm">{error}</p>}
+        {error && !doomed && <p role="alert" className="mt-4 text-sm">{error}</p>}
+        {plans.length === 0 && <p className="mt-10 text-stone">No floor plans yet. Add one, then choose how many of it go on each floor of the tower.</p>}
         <ul className="mt-8 grid gap-x-8 gap-y-10 sm:grid-cols-2 lg:grid-cols-3">
           {plans.map((p) => {
             const count = homes[p.id] ?? 0;
@@ -70,13 +85,21 @@ export function PlanList({ projectId, plans, homes, roomHeight }: {
                 </p>
                 {missing && <p className="mt-1 text-sm text-gold">Unfinished: {missing.charAt(0).toLowerCase() + missing.slice(1)}</p>}
                 <div className="mt-4 flex flex-wrap gap-2">
+                  {!missing && (
+                    <Link
+                      href={`/studio/${projectId}/inventory?build=${count ? "tower" : p.id}`}
+                      aria-label={count ? `Change homes per floor for ${p.name}` : `Use ${p.name} in the tower`}
+                      className={count ? action : "champagne px-4 py-2 text-sm"}
+                    >
+                      {count ? "Homes per floor" : "Use in tower"}
+                    </Link>
+                  )}
                   <button type="button" disabled={pending} aria-label={`Duplicate ${p.name}`} onClick={() => add({ copyOf: p.id })} className={action}>Duplicate</button>
                   <button
                     type="button"
-                    disabled={pending || count > 0}
-                    title={count > 0 ? "Homes use this plan. Give them another one under Inventory first." : undefined}
+                    disabled={pending}
                     aria-label={`Delete ${p.name}`}
-                    onClick={() => remove(p)}
+                    onClick={() => askToDelete(p)}
                     className={action}
                   >
                     Delete
@@ -87,6 +110,38 @@ export function PlanList({ projectId, plans, homes, roomHeight }: {
           })}
         </ul>
       </div>
+      <Dialog dialog={deleting} title={`Delete ${doomed?.name ?? "floor plan"}?`} onClose={() => setDoomed(null)}>
+        <div className="mt-3 text-sm text-stone">
+          {doomedHomes === 0 ? (
+            <p>This can&apos;t be undone.</p>
+          ) : others.length === 0 ? (
+            <p>All the homes in the tower use this plan. Add another floor plan first, so they have one to change to.</p>
+          ) : (
+            <>
+              <p>{doomedHomes} {doomedHomes === 1 ? "home uses" : "homes use"} this plan. This can&apos;t be undone.</p>
+              <label className="mt-4 block">
+                Give those homes
+                <select value={replacement} onChange={(e) => setReplacement(e.target.value)} className="field">
+                  {others.map((p) => <option key={p.id} value={p.id}>{p.name}, {p.bhkLabel}</option>)}
+                </select>
+              </label>
+              <p className="mt-3">They keep their number and status. Their prices change to suit the new plan.</p>
+            </>
+          )}
+        </div>
+        {error && <p role="alert" className="mt-4 text-sm">{error}</p>}
+        <div className="mt-6 flex justify-end gap-2">
+          <button type="button" onClick={() => deleting.current?.close()} className={action}>Cancel</button>
+          <button
+            type="button"
+            disabled={pending || !doomed || (doomedHomes > 0 && !others.length)}
+            onClick={() => doomed && remove(doomed)}
+            className="rounded-full bg-[#b4493a] px-4 py-2 text-sm font-semibold transition-[filter] hover:brightness-110 disabled:opacity-60"
+          >
+            {pending ? "Deleting…" : "Delete plan"}
+          </button>
+        </div>
+      </Dialog>
     </>
   );
 }

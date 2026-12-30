@@ -26,7 +26,7 @@ export function TowerHud({ project, embedded }: { project: TowerProject; embedde
       <TopBar
         name={project.name}
         embedded={embedded}
-        detail={`${sizes} homes in ${location.city}. ${available} of ${units.length} available.`}
+        detail={units.length ? `${sizes} homes in ${location.city}. ${available} of ${units.length} available.` : `${location.city}. No homes yet.`}
       />
       <div className="flex min-h-0 flex-1 flex-col justify-end sm:justify-start">
         <FloorPanel project={project} />

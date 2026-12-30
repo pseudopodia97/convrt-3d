@@ -28,7 +28,13 @@ export const settingsSchema = z.object({
 });
 export type Settings = z.infer<typeof settingsSchema>;
 
-export const newProjectSchema = z.object({ name: projectName, city, towerFloors: floorCount });
+export const newProjectSchema = z.object({
+  name: projectName,
+  city,
+  towerFloors: floorCount,
+  /** OWN starts without floor plans or homes. */
+  plans: z.enum(["OWN", "DEMO"]),
+});
 export type NewProject = z.infer<typeof newProjectSchema>;
 
 /**

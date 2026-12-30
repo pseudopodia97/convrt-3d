@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useDeferredValue, useMemo, useState, useTransition, type FormEvent } from "react";
 import { saveSettings } from "@/app/studio/actions";
 import { LightingControls } from "@/components/hud/LightingControls";
@@ -71,6 +72,17 @@ export function SiteEditor({ projectId, saved }: { projectId: string; saved: Tow
   const [message, setMessage] = useState<SaveMessage>(null);
   const [pending, start] = useTransition();
   const { setSunInUse } = useViewerStore.getState();
+
+  // Next.js keeps this page alive in the background. Start afresh if the project changed meanwhile,
+  // such as its number of floors under Inventory.
+  const [base, setBase] = useState(saved);
+  if (saved !== base) {
+    setBase(saved);
+    if (JSON.stringify(toDraft(saved)) !== JSON.stringify(toDraft(base))) {
+      setDraft(toDraft(saved));
+      setValid(saved);
+    }
+  }
 
   const dirty = JSON.stringify(draft) !== JSON.stringify(toDraft(saved));
 
@@ -195,6 +207,17 @@ export function SiteEditor({ projectId, saved }: { projectId: string; saved: Tow
             {text("towerFloors", "Floors", 1)}
             {text("floorHeightM", "Floor height (m)", 0.1)}
           </div>
+          <p className="mt-3">
+            <Link
+              href={`/studio/${projectId}/inventory?build=tower`}
+              onNavigate={(e) => {
+                if (dirty && !window.confirm("Leave without saving your changes?")) e.preventDefault();
+              }}
+              className="text-ivory underline underline-offset-4"
+            >
+              Set homes per floor
+            </Link>
+          </p>
           <p className="mt-2 text-xs">Your floor plans need floors of at least {floorHeightFor(saved.plans)} m, to fit the rooms and the slab.</p>
           {lost.length > 0 && (
             <p role="status" className="mt-3 text-gold">

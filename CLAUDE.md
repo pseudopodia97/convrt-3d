@@ -81,6 +81,8 @@ Plan geometry is in meters. Plan `[x, y]` maps to world `[x, 0, y]`; Y is up. `O
 ## Studio
 
 - `/studio` lists projects; `/studio/[projectId]` edits the site and tower, and `/inventory` under it edits homes. `EditorChrome` holds the shared tabs, save bar and unsaved-changes warning.
+- `/inventory?build=<planId>` opens the form that fills the whole tower: floors, homes of each plan per floor, price per sq ft. `?build=tower` starts from the homes there are. `fillTower` keeps the number and side of homes that stay.
+- Deleting a plan that homes use needs a replacement plan (`swapPlan`). New projects start empty or with the demo's plans.
 - `lib/studio/inventory.ts` has the rules for floor ranges and prices. A home keeps its number for good, because visit requests refer to it.
 - Saving goes through the server actions in `app/studio/actions.ts`. Start every action and page with `requireStudio()`: a production build answers 404 unless `STUDIO_ENABLED=1`.
 - `/studio/[projectId]/plans` lists floor plans and `/plans/[planId]` edits one. `useStudioStore` holds the plan with undo: pass `edit` a step name to join a drag or typing into one step.

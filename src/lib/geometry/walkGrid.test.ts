@@ -68,3 +68,14 @@ it("converts between plan and world both ways", () => {
   const [x, y] = worldToHome(place, homeToWorld(place, [2, 1.6, 9]));
   expect([x, y].map((n) => +n.toFixed(6))).toEqual([2, 9]);
 });
+
+it("never flies in through a door that faces a neighbour", () => {
+  const [plan] = flagshipProject.floorPlanTemplates;
+  const flip = ([x, y]: Vec2): Vec2 => [x, -y];
+  const turned = {
+    ...plan,
+    walls: plan.walls.map((w) => ({ ...w, start: flip(w.start), end: flip(w.end) })),
+    rooms: plan.rooms.map((r) => ({ ...r, polygon: r.polygon.map(flip) })),
+  };
+  expect(balconyDoor(turned, turned.openings)).toBeNull();
+});

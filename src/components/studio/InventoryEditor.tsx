@@ -1,6 +1,8 @@
 "use client";
 
-import { Plus, X } from "lucide-react";
+import { Minus, Plus, X } from "lucide-react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useDeferredValue, useMemo, useState, useTransition, type FormEvent } from "react";
 import { saveInventory } from "@/app/studio/actions";
 import { STATUS } from "@/components/hud/unitLabels";
@@ -10,6 +12,7 @@ import {
   assignPlans,
   changePrices,
   committedChanges,
+  fillTower,
   floorGroups,
   inventorySchema,
   MAX_HOMES_PER_FLOOR,
@@ -18,10 +21,14 @@ import {
   signature,
   sortUnits,
   suffixOf,
+  usualRate,
+  usualSlots,
   type FloorGroup,
+  type HomesPerFloor,
   type Slot,
 } from "@/lib/studio/inventory";
 import { unfinished } from "@/lib/studio/plan";
+import { floorCount } from "@/lib/studio/settings";
 import { plotWarning } from "@/lib/studio/plot";
 import { compassFacing, formatPrice } from "@/lib/units/filterUnits";
 import type { Facing, UnitInstance, UnitStatus } from "@/types/project";
@@ -36,11 +43,19 @@ const homes = (n: number) => `${n} ${n === 1 ? "home" : "homes"}`;
 const floorRange = ({ from, to }: FloorGroup) => (from === to ? `Floor ${from}` : `Floors ${from} to ${to}`);
 
 /** Every home in the tower: which plan it has, what it costs and whether it is still for sale. */
-export function InventoryEditor({ projectId, saved }: { projectId: string; saved: TowerProject }) {
+export function InventoryEditor({ projectId, saved, build: asked }: {
+  projectId: string;
+  saved: TowerProject;
+  /** Opens the tower form: a plan's id to fill the tower with it, anything else to start from the homes there are. */
+  build: string | null;
+}) {
+  const router = useRouter();
   const [base, setBase] = useState(saved.units);
   const [units, setUnits] = useState(() => sortUnits(saved.units));
   const [chosen, setChosen] = useState<ReadonlySet<string>>(new Set());
   const [range, setRange] = useState<FloorGroup | null>(null);
+  const [build, setBuild] = useState<TowerDraft | null>(null);
+  const [opened, setOpened] = useState<string | null>(null);
   const [message, setMessage] = useState<SaveMessage>(null);
   const [pending, start] = useTransition();
 
@@ -54,6 +69,26 @@ export function InventoryEditor({ projectId, saved }: { projectId: string; saved
       setRange(null);
     }
   }
+
+  const openBuild = (planId?: string) => {
+    const perFloor: HomesPerFloor = {};
+    const now = usualSlots(units, saved.site.towerFloors);
+    if (saved.plans.some((p) => p.id === planId && !unfinished(p))) perFloor[planId!] = now.length || 4;
+    else for (const s of now) perFloor[s.templateId] = (perFloor[s.templateId] ?? 0) + 1;
+    setBuild({ floors: String(saved.site.towerFloors), perFloor, rate: String(usualRate(units, saved.homes)) });
+    setChosen(new Set());
+    setRange(null);
+    setMessage(null);
+  };
+  if (asked !== opened) {
+    setOpened(asked);
+    if (asked) openBuild(asked);
+  }
+  const closeBuild = () => {
+    setBuild(null);
+    setMessage(null);
+    if (asked) router.replace(`/studio/${projectId}/inventory`);
+  };
 
   const floors = saved.site.towerFloors;
   const north = saved.location.northAngleDeg;
@@ -77,6 +112,33 @@ export function InventoryEditor({ projectId, saved }: { projectId: string; saved
       return next;
     });
 
+  const trial = useMemo(() => {
+    if (!build) return null;
+    const height = floorCount.safeParse(Number(build.floors || NaN));
+    const rate = Number(build.rate);
+    const count = Object.values(build.perFloor).reduce((sum, n) => sum + n, 0);
+    if (!height.success) return { error: height.error.issues[0].message };
+    if (!count) return { error: "Add at least one home to a floor" };
+    if (!(rate >= 1 && rate <= 1_000_000)) return { error: "Enter a price per sq ft" };
+    return { floors: height.data, count, units: fillTower(units, saved.homes, height.data, build.perFloor, rate) };
+  }, [build, units, saved.homes]);
+
+  const saveBuild = (e: FormEvent) => {
+    e.preventDefault();
+    if (!trial || "error" in trial) return;
+    const hit = committedChanges(saved.units, trial.units).length;
+    if (hit && !window.confirm(`This removes or changes ${homes(hit)} already sold or on hold. Continue?`)) return;
+    start(async () => {
+      const result = await saveInventory(projectId, trial.units, trial.floors).catch(() => ({
+        error: "Not saved. Check that the server is running, then try again.",
+      }));
+      if (result) return setMessage({ error: true, text: result.error });
+      setUnits(trial.units);
+      closeBuild();
+      setMessage({ error: false, text: "Tower saved" });
+    });
+  };
+
   const submit = (e: FormEvent) => {
     e.preventDefault();
     const parsed = inventorySchema.safeParse(units);
@@ -90,11 +152,13 @@ export function InventoryEditor({ projectId, saved }: { projectId: string; saved
   };
 
   // The 3D view only depends on where each plan goes, so prices don't rebuild it.
-  const shape = useDeferredValue(JSON.stringify(units.map((u) => [u.unitId, u.floor, u.templateId, u.facing])));
+  const shown = trial && !("error" in trial) ? trial : { units, floors };
+  const shape = useDeferredValue(JSON.stringify([shown.floors, shown.units.map((u) => [u.unitId, u.floor, u.templateId, u.facing])]));
   const preview = useMemo((): TowerProject => {
-    const rows = JSON.parse(shape) as [string, number, string, Facing][];
+    const [towerFloors, rows] = JSON.parse(shape) as [number, [string, number, string, Facing][]];
     return {
       ...saved,
+      site: { ...saved.site, towerFloors },
       units: rows.map(([unitId, floor, templateId, facing]) => ({
         unitId, floor, templateId, facing, status: "AVAILABLE", priceINR: 1,
       })),
@@ -105,10 +169,28 @@ export function InventoryEditor({ projectId, saved }: { projectId: string; saved
   return (
     <div className="flex h-full max-md:flex-col max-md:overflow-y-auto">
       <div className="flex min-h-0 flex-col border-line text-sm text-stone max-md:shrink-0 max-md:border-b md:w-96 md:shrink-0 md:border-r">
-        <EditorHeader projectId={projectId} tab="inventory" dirty={dirty} />
+        <EditorHeader projectId={projectId} tab="inventory" dirty={dirty || build !== null} />
         <div className="min-h-0 flex-1 overflow-y-auto p-6">
           <h1 className="sr-only">Inventory</h1>
-          {picked.length > 0 ? (
+          {build ? (
+            <TowerForm
+              draft={build}
+              plans={saved.homes}
+              ready={ready}
+              projectId={projectId}
+              summary={trial && ("error" in trial ? trial.error : `${homes(trial.units.length)} in all, ${trial.count} on each of ${trial.floors} ${trial.floors === 1 ? "floor" : "floors"}.`) || null}
+              ok={trial !== null && !("error" in trial)}
+              pending={pending}
+              problem={message?.error ? message.text : null}
+              overhang={overhang}
+              onChange={(values) => {
+                setBuild({ ...build, ...values });
+                setMessage(null);
+              }}
+              onSubmit={saveBuild}
+              onCancel={closeBuild}
+            />
+          ) : picked.length > 0 ? (
             <Selection
               // Starts its fields afresh for each selection.
               key={[...chosen].join()}
@@ -137,8 +219,11 @@ export function InventoryEditor({ projectId, saved }: { projectId: string; saved
             />
           ) : (
             <>
-              <h2 className="text-base text-ivory">Floor plans</h2>
-              <p className="mt-1">Choose which homes go on which floors.</p>
+              <h2 className="text-base text-ivory">Whole tower</h2>
+              <p className="mt-1">Set the number of floors, and how many homes of each plan go on a floor.</p>
+              <button type="button" onClick={() => openBuild()} className="champagne mt-3 px-5 py-2.5">Homes per floor</button>
+              <h2 className="mt-8 text-base text-ivory">Different floors</h2>
+              <p className="mt-1">Change some floors only, such as a penthouse level.</p>
               <ul className="mt-4 divide-y divide-line border-y border-line">
                 {groups.map((g) => (
                   <li key={g.from} className="flex items-center justify-between gap-3 py-3">
@@ -162,7 +247,7 @@ export function InventoryEditor({ projectId, saved }: { projectId: string; saved
             </>
           )}
         </div>
-        <form onSubmit={submit}>
+        {!build && <form onSubmit={submit}>
           <SaveBar
             message={message}
             dirty={dirty}
@@ -172,21 +257,100 @@ export function InventoryEditor({ projectId, saved }: { projectId: string; saved
               setRange(null);
             }}
           />
-        </form>
+        </form>}
       </div>
 
-      <Grid
+      {!build && <Grid
         units={units}
         floors={floors}
         chosen={chosen}
         label={(u) => plans.get(u.templateId)?.bhkLabel ?? ""}
         onToggle={toggle}
-      />
+      />}
 
-      <section aria-label="Live preview" className="relative w-[32%] shrink-0 border-l border-line max-xl:hidden">
+      <section
+        aria-label="Live preview"
+        className={build ? "relative min-w-0 flex-1 max-md:h-[60dvh] max-md:flex-none" : "relative w-[32%] shrink-0 border-l border-line max-xl:hidden"}
+      >
         <TowerStage project={preview} preview />
       </section>
     </div>
+  );
+}
+
+/** Numbers stay as typed, so a field can be cleared and retyped. */
+interface TowerDraft {
+  floors: string;
+  perFloor: HomesPerFloor;
+  rate: string;
+}
+
+function TowerForm({ draft, plans, ready, projectId, summary, ok, pending, problem, overhang, onChange, onSubmit, onCancel }: {
+  draft: TowerDraft;
+  plans: TowerProject["homes"];
+  /** Ids of the plans complete enough to give to homes. */
+  ready: Set<string>;
+  projectId: string;
+  summary: string | null;
+  ok: boolean;
+  pending: boolean;
+  problem: string | null;
+  overhang: string | null;
+  onChange: (values: Partial<TowerDraft>) => void;
+  onSubmit: (e: FormEvent) => void;
+  onCancel: () => void;
+}) {
+  const total = Object.values(draft.perFloor).reduce((sum, n) => sum + n, 0);
+  const step = "rounded-lg border border-line p-2 text-ivory transition-colors hover:border-gold/60 disabled:opacity-40";
+  return (
+    <form noValidate onSubmit={onSubmit}>
+      <h2 className="font-display text-2xl text-ivory">Homes per floor</h2>
+      <label className="mt-5 block">
+        Floors in the tower
+        <input type="number" min={1} max={120} value={draft.floors} onChange={(e) => onChange({ floors: e.target.value })} className="field" />
+      </label>
+      <h3 className="mt-6">Homes on each floor</h3>
+      {ready.size === 0 && (
+        <p className="mt-2">
+          No finished floor plans yet. <Link href={`/studio/${projectId}/plans`} className="text-ivory underline underline-offset-4">Add one</Link> first.
+        </p>
+      )}
+      <ul className="mt-2 divide-y divide-line border-y border-line empty:hidden">
+        {plans.filter((p) => ready.has(p.id)).map((p) => {
+          const count = draft.perFloor[p.id] ?? 0;
+          const set = (n: number) => onChange({ perFloor: { ...draft.perFloor, [p.id]: n } });
+          return (
+            <li key={p.id} className="flex items-center justify-between gap-3 py-3">
+              <div className="min-w-0">
+                <p className="text-ivory wrap-anywhere">{p.name}</p>
+                <p className="mt-0.5">{p.bhkLabel}, {p.areaSqFt.toLocaleString("en-IN")} sq ft</p>
+              </div>
+              <div className="flex shrink-0 items-center gap-2">
+                <button type="button" aria-label={`One fewer ${p.name}`} disabled={count === 0} onClick={() => set(count - 1)} className={step}>
+                  <Minus size={16} strokeWidth={1.5} aria-hidden />
+                </button>
+                <output aria-label={`${p.name} on each floor`} className="w-6 text-center text-base text-ivory tabular-nums">{count}</output>
+                <button type="button" aria-label={`One more ${p.name}`} disabled={total >= MAX_HOMES_PER_FLOOR} onClick={() => set(count + 1)} className={step}>
+                  <Plus size={16} strokeWidth={1.5} aria-hidden />
+                </button>
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+      <label className="mt-6 block">
+        Price per sq ft (₹)
+        <input type="number" min={1} value={draft.rate} onChange={(e) => onChange({ rate: e.target.value })} className="field" />
+        <span className="mt-1 block text-xs">For new homes and homes that change plan. Others keep their price.</span>
+      </label>
+      <p role="status" className="mt-6 text-ivory">{summary}</p>
+      {overhang && ok && <p role="status" className="mt-2 text-gold">{overhang} Change it under Site and tower.</p>}
+      {problem && <p role="alert" className="mt-2 text-ivory">{problem}</p>}
+      <div className="mt-5 flex justify-end gap-2">
+        <button type="button" disabled={pending} onClick={onCancel} className={small}>Cancel</button>
+        <button type="submit" disabled={!ok || pending} className="champagne px-5 py-2">{pending ? "Saving…" : "Save tower"}</button>
+      </div>
+    </form>
   );
 }
 

@@ -7,9 +7,9 @@ import { db } from "@/lib/db";
 import { roomPicture, siteSchema, templateSchema, unitSchema } from "@/lib/schema/project";
 import { FLAGSHIP_ORG, flagshipProject } from "@/lib/seed/flagshipProject";
 import { requireStudio } from "@/lib/studio/access";
-import { inventorySchema, MAX_HOMES_PER_FLOOR } from "@/lib/studio/inventory";
+import { inventorySchema, MAX_HOMES_PER_FLOOR, swapPlan } from "@/lib/studio/inventory";
 import { areaSqFt, BLANK_PLAN, floorHeightFor, IMAGE_PATH, planSchema, unfinished, withoutPictures, type PlanDraft } from "@/lib/studio/plan";
-import { freeSlug, newProjectSchema, resizeUnits, settingsSchema, type NewProject, type Settings } from "@/lib/studio/settings";
+import { floorCount, freeSlug, newProjectSchema, resizeUnits, settingsSchema, type NewProject, type Settings } from "@/lib/studio/settings";
 import type { UnitInstance } from "@/types/project";
 
 type Result = { error: string } | undefined;
@@ -39,13 +39,14 @@ async function slugFor(tx: Tx, name: string) {
   return freeSlug(name, rows.map((r) => r.slug));
 }
 
-/** Starts from the demo's floor plans and prices, so a new project has a tower to look at. */
+/** Starts without floor plans, or with the demo's plans and prices. */
 export async function createProject(input: NewProject): Promise<{ error: string } | { id: string }> {
   requireStudio();
   const parsed = newProjectSchema.safeParse(input);
   if (!parsed.success) return { error: parsed.error.issues[0].message };
   const { name, city, towerFloors } = parsed.data;
-  const { location, site, floorPlanTemplates, units } = flagshipProject;
+  const { location, site } = flagshipProject;
+  const { floorPlanTemplates, units } = parsed.data.plans === "DEMO" ? flagshipProject : { floorPlanTemplates: [], units: [] };
 
   const id = await db.$transaction(async (tx) => {
     await tx.organization.upsert({ where: { id: FLAGSHIP_ORG.id }, create: FLAGSHIP_ORG, update: {} });
@@ -172,19 +173,25 @@ export async function saveSettings(projectId: string, input: Settings): Promise<
   revalidatePath("/", "layout");
 }
 
-/** Replaces all of a project's homes. Visit requests refer to homes by number, so they stay valid. */
-export async function saveInventory(projectId: string, input: UnitInstance[]): Promise<Result> {
+/**
+ * Replaces all of a project's homes, and sets the number of floors if given. Visit requests refer
+ * to homes by number, so they stay valid.
+ */
+export async function saveInventory(projectId: string, input: UnitInstance[], floors?: number): Promise<Result> {
   requireStudio();
   const id = idSchema.parse(projectId);
   const parsed = inventorySchema.safeParse(input);
   if (!parsed.success) return { error: parsed.error.issues[0].message };
   const units = parsed.data;
+  const height = floorCount.optional().safeParse(floors);
+  if (!height.success) return { error: height.error.issues[0].message };
 
   const error = await db.$transaction(async (tx) => {
     const row = await tx.project.findUnique({ where: { id }, select: { site: true, templates: true } });
     if (!row) return GONE.error;
     const plans = new Set(row.templates.map((t) => t.id));
-    const { towerFloors } = siteSchema.parse(row.site);
+    const site = siteSchema.parse(row.site);
+    const towerFloors = height.data ?? site.towerFloors;
     // Another tab may have changed the tower since this page loaded.
     if (units.some((u) => u.floor > towerFloors || !plans.has(u.templateId))) {
       return "The tower has changed since you opened this page. Reload it, then make your changes again.";
@@ -197,6 +204,7 @@ export async function saveInventory(projectId: string, input: UnitInstance[]): P
     if (Math.max(...perFloor.values()) > MAX_HOMES_PER_FLOOR) return `A floor can have up to ${MAX_HOMES_PER_FLOOR} homes`;
     await tx.unit.deleteMany({ where: { projectId: id } });
     await tx.unit.createMany({ data: units.map((u) => ({ ...u, projectId: id })) });
+    if (towerFloors !== site.towerFloors) await tx.project.update({ where: { id }, data: { site: json({ ...site, towerFloors }) } });
     return null;
   });
   if (error) return { error };
@@ -272,12 +280,24 @@ export async function savePlan(planId: string, input: PlanDraft): Promise<Result
   revalidatePath("/", "layout");
 }
 
-export async function deletePlan(planId: string): Promise<Result> {
+/** Homes that use the plan get `replacementId` instead. */
+export async function deletePlan(planId: string, replacementId?: string): Promise<Result> {
   requireStudio();
   const id = idSchema.parse(planId);
+  const nextId = idSchema.optional().parse(replacementId);
   const error = await db.$transaction(async (tx) => {
-    const homes = await tx.unit.count({ where: { templateId: id } });
-    if (homes) return `${homes} ${homes === 1 ? "home uses" : "homes use"} this plan. Give them another one under Inventory first.`;
+    const plan = await tx.floorPlanTemplate.findUnique({ where: { id }, select: { projectId: true } });
+    if (!plan) return null;
+    const { projectId } = plan;
+    const units = (await tx.unit.findMany({ where: { projectId } })).map((u) => unitSchema.parse(u));
+    if (units.some((u) => u.templateId === id)) {
+      const plans = await tx.floorPlanTemplate.findMany({ where: { projectId } });
+      const next = plans.find((t) => t.id === nextId && t.id !== id);
+      if (!next) return "Homes use this plan. Choose another plan for them first.";
+      if (unfinished(drawn.parse(next))) return `${next.name} isn't finished, so homes can't use it yet`;
+      await tx.unit.deleteMany({ where: { projectId } });
+      await tx.unit.createMany({ data: swapPlan(units, plans, id, next.id).map((u) => ({ ...u, projectId })) });
+    }
     await tx.floorPlanTemplate.deleteMany({ where: { id } });
     await pruneImages(tx);
     return null;

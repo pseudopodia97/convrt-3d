@@ -2,6 +2,7 @@
 
 import { AppWindow, BrickWall, DoorOpen, MousePointer2, Redo2, SquareDashed, Undo2 } from "lucide-react";
 import dynamic from "next/dynamic";
+import Link from "next/link";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, useTransition, type FormEvent } from "react";
 import { savePlan } from "@/app/studio/actions";
 import { LightingControls } from "@/components/hud/LightingControls";
@@ -300,6 +301,17 @@ function Editor({ projectId, planId, homes, facade, location }: PlanEditorProps)
             <p className="tabular-nums">
               {areaSqFt(plan.rooms).toLocaleString("en-IN")} sq ft, {homes === 0 ? "not used by any home yet" : `used by ${homes} ${homes === 1 ? "home" : "homes"}`}
             </p>
+            {!missing && homes === 0 && (
+              <Link
+                href={`/studio/${projectId}/inventory?build=${planId}`}
+                onNavigate={(e) => {
+                  if (dirty && !window.confirm("Leave without saving your changes?")) e.preventDefault();
+                }}
+                className="champagne self-start px-5 py-2.5"
+              >
+                Use in tower
+              </Link>
+            )}
           </div>
 
           <Section title="Image to trace">

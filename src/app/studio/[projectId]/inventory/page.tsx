@@ -9,20 +9,21 @@ import { requireStudio } from "@/lib/studio/access";
 
 export const metadata: Metadata = { title: "Inventory", robots: { index: false } };
 
-export default function InventoryPage({ params }: PageProps<"/studio/[projectId]/inventory">) {
+export default function InventoryPage({ params, searchParams }: PageProps<"/studio/[projectId]/inventory">) {
   return (
     <main className="relative h-dvh overflow-hidden">
       <Suspense fallback={<p role="status" className="p-6 text-stone">Loading homes…</p>}>
-        <Editor params={params} />
+        <Editor params={params} searchParams={searchParams} />
       </Suspense>
     </main>
   );
 }
 
-async function Editor({ params }: Pick<PageProps<"/studio/[projectId]/inventory">, "params">) {
+async function Editor({ params, searchParams }: PageProps<"/studio/[projectId]/inventory">) {
   await connection();
   requireStudio();
   const project = await getProjectById((await params).projectId);
   if (!project) notFound();
-  return <InventoryEditor key={project.id} projectId={project.id} saved={toTowerProject(project)} />;
+  const { build } = await searchParams;
+  return <InventoryEditor key={project.id} projectId={project.id} saved={toTowerProject(project)} build={typeof build === "string" ? build : null} />;
 }
