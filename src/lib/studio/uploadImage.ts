@@ -5,6 +5,14 @@ export async function openImage(file: File) {
   return bitmap;
 }
 
+/** Longest side of a stored image, in pixels. Sharp enough to trace, and quick to load. */
+const LONGEST = 2400;
+
+export function storedSize({ width, height }: { width: number; height: number }) {
+  const shrink = Math.min(1, LONGEST / Math.max(width, height));
+  return { width: Math.round(width * shrink), height: Math.round(height * shrink) };
+}
+
 /** Redraws an image at a sensible size, which also drops anything hidden in the file, and stores it. `turn` is in clockwise quarter turns. */
 export async function uploadImage(image: ImageBitmap, size: { width: number; height: number }, turn = 0) {
   const canvas = document.createElement("canvas");

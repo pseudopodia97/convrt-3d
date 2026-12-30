@@ -6,29 +6,110 @@ import { autoFurnish } from "./autoFurnish";
 import { BLANK_PLAN, planSchema, unfinished, type PlanDraft } from "./plan";
 import { addRoom, addWall, alongWall, fitOnWall, GRID, isTangled, newId, OPENINGS, tidy, type Drawing } from "./planGeometry";
 
-const px = z.number().describe("Pixels from the left or top edge of the image");
+const px = z.number();
 const segment = { x1: px, y1: px, x2: px, y2: px };
+const meters = z.number().nullish().transform((n) => n ?? null);
 
-/** What the AI reports about a floor plan image. Everything is in pixels of that image. */
+/** What an AI reports about a floor plan image. Everything is in pixels of that image. */
 export const readingSchema = z.object({
-  isFloorPlan: z.boolean().describe("False if the image is not a floor plan seen from above"),
-  name: z.string().describe("A short name for the plan, from its title if it has one"),
-  bedrooms: z.number(),
-  walls: z.array(z.object({ ...segment, thickness: z.number() })),
-  openings: z.array(z.object({ ...segment, kind: z.enum(["DOOR", "WINDOW"]), isMainEntrance: z.boolean() })),
-  rooms: z.array(
-    z.object({
-      name: z.string(),
-      type: z.enum(["LIVING", "BEDROOM", "KITCHEN", "DINING", "BATHROOM", "BALCONY"]),
-      corners: z.array(z.object({ x: px, y: px })),
-      acrossM: z.number().nullable().describe("Printed size from left to right in meters, or null"),
-      downM: z.number().nullable().describe("Printed size from top to bottom in meters, or null"),
-    }),
-  ),
-  guessedWidthM: z.number().describe("Your estimate of the drawing's real width in meters, from the leftmost to the rightmost wall"),
-  leftOut: z.array(z.string()).describe("Things in the image that could not be described, such as a staircase"),
+  isFloorPlan: z.boolean().default(true),
+  name: z.string().default(""),
+  bedrooms: z.number().default(0),
+  walls: z.array(z.object({ ...segment, thickness: z.number().positive().default(10) })).max(200),
+  openings: z.array(z.object({ ...segment, kind: z.enum(["DOOR", "WINDOW"]), isMainEntrance: z.boolean().default(false) })).max(200),
+  rooms: z
+    .array(
+      z.object({
+        name: z.string().default(""),
+        type: z.enum(["LIVING", "BEDROOM", "KITCHEN", "DINING", "BATHROOM", "BALCONY"]),
+        corners: z.array(z.object({ x: px, y: px })).max(60),
+        /** Printed size from left to right, and from top to bottom. */
+        acrossM: meters,
+        downM: meters,
+      }),
+    )
+    .max(40),
+  /** From the leftmost to the rightmost wall, for plans without printed sizes. */
+  guessedWidthM: z.number().positive().default(12),
+  leftOut: z.array(z.string()).default([]),
 });
 export type PlanReading = z.infer<typeof readingSchema>;
+
+interface Size {
+  width: number;
+  height: number;
+}
+
+/** The message to paste into an AI chat together with the image. */
+export const readingPrompt = ({ width, height }: Size) => `Read the attached floor plan so it can be rebuilt as a 3D home. Reply with one JSON object in a code block, and nothing else.
+
+The image is ${width} pixels wide and ${height} pixels high. Give every position in those pixels, measured from the top left corner of the whole image. Look closely: positions should be within a few pixels. If you measure on another size, put that size in imageWidth and imageHeight.
+
+Use exactly this format:
+{
+  "imageWidth": ${width},
+  "imageHeight": ${height},
+  "isFloorPlan": true,
+  "name": "short name for the plan",
+  "bedrooms": 2,
+  "walls": [{ "x1": 100, "y1": 80, "x2": 420, "y2": 80, "thickness": 10 }],
+  "openings": [{ "kind": "DOOR", "x1": 170, "y1": 80, "x2": 220, "y2": 80, "isMainEntrance": false }],
+  "rooms": [{ "name": "Kitchen", "type": "KITCHEN", "corners": [{ "x": 100, "y": 80 }, { "x": 420, "y": 80 }, { "x": 420, "y": 300 }, { "x": 100, "y": 300 }], "acrossM": 3.15, "downM": 3.2 }],
+  "guessedWidthM": 11,
+  "leftOut": ["Staircase"]
+}
+
+Walls
+- Give each straight wall as one line along the middle of its thickness, with that thickness.
+- Carry the line straight on through every door, window and doorway in it. Those are listed separately.
+- Where walls meet, end both lines at the same point. The outer walls must close all the way round the home.
+- Where there is a bay window, follow the main line of the wall. Leave out furniture, counters, steps, railings, plants, shadows, dimension lines and decorative panels.
+
+Openings
+- "kind" is DOOR or WINDOW. Give each one as a line along its wall, as long as the opening.
+- A sliding or folding glass door is a DOOR. An open passage in the line of a wall is a DOOR too.
+- Mark only the home's front door with "isMainEntrance": true.
+
+Rooms
+- "type" is LIVING, BEDROOM, KITCHEN, DINING, BATHROOM or BALCONY.
+- Outline each room with its corners in order, along the middle of the walls round it. Neighbouring rooms share the same corners.
+- Rooms must not overlap, and together they should cover all of the floor inside the outer walls.
+- Where two rooms are open to each other with no wall, split them where the use changes.
+- Hallways, passages, entrances and the floor under a staircase belong to the room they open into, usually the living room.
+- A dressing area belongs to its bedroom. A utility room or second kitchen is a KITCHEN.
+- Balconies, terraces, porches, sit-outs and open courtyards are BALCONY. They lie outside the walls of the home.
+- Use the names printed on the plan, written out in full.
+- "acrossM" and "downM" are the room's printed size in meters, left to right and top to bottom, sorted by the shape you see. 360 x 379 is in centimeters, and 12'0" x 10'6" is in feet and inches. Use null if nothing is printed, or if the size covers only part of your outline.
+
+"guessedWidthM" is your estimate of the real distance in meters from the leftmost to the rightmost wall. List in "leftOut" anything a visitor would miss that this format can't hold, such as a staircase.`;
+
+/** Reads an AI's reply, whatever it wrote round the JSON. Throws, with a reason to show, when it can't be used. */
+export function parseReply(reply: string, image: Size): PlanReading {
+  const [from, to] = [reply.indexOf("{"), reply.lastIndexOf("}")];
+  if (from < 0) throw new Error("There is no plan in this reply. Copy the AI's whole answer, from the first { to the last }.");
+  let data: unknown;
+  try {
+    // Some chats curl the quotes or leave a comma after the last item.
+    data = JSON.parse(reply.slice(from, to + 1).replace(/[\u201c\u201d]/g, '"').replace(/,(\s*[}\]])/g, "$1"));
+  } catch {
+    throw new Error("The reply is cut short or isn't complete. Copy the whole answer, or ask the AI to send the full JSON again.");
+  }
+  const parsed = readingSchema.safeParse(data);
+  if (!parsed.success) {
+    const [issue] = parsed.error.issues;
+    throw new Error(`The reply isn't in the right format (${issue.path.join(".") || "whole reply"}). Ask the AI to use exactly the format in the prompt.`);
+  }
+  const used = z.object({ imageWidth: z.number().positive(), imageHeight: z.number().positive() }).safeParse(data).data;
+  const [kx, ky] = [image.width / (used?.imageWidth ?? image.width), image.height / (used?.imageHeight ?? image.height)];
+  const fit = <T extends { x1: number; y1: number; x2: number; y2: number }>(s: T): T => ({ ...s, x1: s.x1 * kx, y1: s.y1 * ky, x2: s.x2 * kx, y2: s.y2 * ky });
+  const r = parsed.data;
+  const walls = r.walls.map((w) => ({ ...fit(w), thickness: (w.thickness * (kx + ky)) / 2 }));
+  const outside = (n: number, size: number) => n < -0.05 * size || n > 1.05 * size;
+  if (walls.some((w) => [w.x1, w.x2].some((n) => outside(n, image.width)) || [w.y1, w.y2].some((n) => outside(n, image.height)))) {
+    throw new Error("The positions in this reply don't fit your image. Check that you gave the AI the same image, then ask it again.");
+  }
+  return { ...r, walls, openings: r.openings.map(fit), rooms: r.rooms.map((o) => ({ ...o, corners: o.corners.map((c) => ({ x: c.x * kx, y: c.y * ky })) })) };
+}
 
 export interface ReadPlan {
   draft: PlanDraft;
@@ -128,7 +209,7 @@ function bestTurn(r: PlanReading) {
 }
 
 /** The reading with the image turned clockwise by quarter turns. */
-function turned(r: PlanReading, turn: number, image: { width: number; height: number }): PlanReading {
+function turned(r: PlanReading, turn: number, image: Size): PlanReading {
   if (!turn) return r;
   const move = (x: number, y: number) => (turn === 1 ? [image.height - y, x] : turn === 2 ? [image.width - x, image.height - y] : [y, image.width - x]);
   const segmentOf = <T extends { x1: number; y1: number; x2: number; y2: number }>(s: T): T => {
@@ -156,7 +237,7 @@ const titled = (name: string) =>
 const count = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
 /** Turns what the AI saw into a furnished plan with straight walls. Throws, with a reason to show, when too little was found. */
-export function planFromReading(seen: PlanReading, image: { width: number; height: number }, height: number): ReadPlan {
+export function planFromReading(seen: PlanReading, image: Size, height: number): ReadPlan {
   if (!seen.isFloorPlan) throw new Error("This doesn't look like a floor plan. Use an image that shows the home from straight above.");
   if (seen.walls.length < 3 || !seen.rooms.length) throw new Error("No walls or rooms were found. Try a sharper image, or draw the plan by hand.");
   const turn = bestTurn(seen);

@@ -9,7 +9,7 @@ import { HomePreview } from "@/components/three/home/HomePreview";
 import { autoFurnish } from "@/lib/studio/autoFurnish";
 import { advice, areaSqFt, planSchema, ROOM_HEIGHT, roomHeight, toTemplate, unfinished, type PlanDraft } from "@/lib/studio/plan";
 import { GRID, nudge, remove } from "@/lib/studio/planGeometry";
-import { openImage, uploadImage } from "@/lib/studio/uploadImage";
+import { openImage, storedSize, uploadImage } from "@/lib/studio/uploadImage";
 import { useStudioStore, type Tool } from "@/store/useStudioStore";
 import type { FacadeStyle, ProjectLocation, RoomType, Vec2 } from "@/types/project";
 import { EditorHeader, SaveBar, type SaveMessage } from "./EditorChrome";
@@ -33,8 +33,6 @@ const HINT: Record<Tool, string> = {
   scale: "Click both ends of something on the image whose length you know.",
   image: "Drag the image until it lines up with the drawing.",
 };
-/** Longest side of an uploaded image, in pixels. Sharp enough to trace, and quick to load. */
-const IMAGE_SIDE = 2400;
 /** Assumed width of a new image until its scale is set, in meters. */
 const FIRST_WIDTH = 14;
 
@@ -42,8 +40,7 @@ const canonical = (p: PlanDraft) => JSON.stringify(planSchema.safeParse(p).data 
 
 async function upload(file: File) {
   const image = await openImage(file);
-  const shrink = Math.min(1, IMAGE_SIDE / Math.max(image.width, image.height));
-  const size = { width: Math.round(image.width * shrink), height: Math.round(image.height * shrink) };
+  const size = storedSize(image);
   return { url: await uploadImage(image, size), width: size.width };
 }
 

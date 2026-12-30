@@ -2,8 +2,7 @@ import { describe, expect, it } from "vitest";
 import { wallLength } from "@/lib/geometry/homePlacement";
 import { buildShell } from "@/lib/interior/shell";
 import { advice, planSchema, toTemplate } from "./plan";
-import { readableSize } from "./planImage";
-import { planFromReading, readingSchema, type PlanReading } from "./planReading";
+import { parseReply, planFromReading, readingPrompt, readingSchema, type PlanReading } from "./planReading";
 import { HOUSE, HOUSE_IMAGE } from "./planReading.fixture";
 
 const read = (r: PlanReading, image = HOUSE_IMAGE) => planFromReading(readingSchema.parse(r), image, 2.7);
@@ -76,11 +75,29 @@ describe("a plan read from an image", () => {
   });
 });
 
-it("sizes images so the AI doesn't shrink them", () => {
-  expect(readableSize(728, 976)).toEqual({ width: 728, height: 976 });
-  for (const [w, h] of [[4000, 3000], [2400, 2400], [9000, 800]]) {
-    const size = readableSize(w, h);
-    expect(Math.ceil(size.width / 28) * Math.ceil(size.height / 28)).toBeLessThanOrEqual(4784);
-    expect(size.width / size.height).toBeCloseTo(w / h, 1);
-  }
+describe("a reply pasted from an AI chat", () => {
+  const text = JSON.stringify(HOUSE);
+
+  it("is found inside other text", () => {
+    expect(parseReply(`Here is your plan:\n\`\`\`json\n${text.replace(/]}$/, "],}")}\n\`\`\`\nTell me if you need more.`, HOUSE_IMAGE)).toEqual(HOUSE);
+  });
+
+  it("is resized when the AI measured on another size", () => {
+    const { walls } = parseReply(JSON.stringify({ ...HOUSE, imageWidth: 1456, imageHeight: 1952 }), HOUSE_IMAGE);
+    expect(walls[0].x1).toBe(HOUSE.walls[0].x1 / 2);
+    expect(walls[0].thickness).toBe(HOUSE.walls[0].thickness / 2);
+  });
+
+  it("explains what is wrong with it", () => {
+    expect(() => parseReply("I can't see an image.", HOUSE_IMAGE)).toThrow(/no plan/);
+    expect(() => parseReply(text.slice(0, 900), HOUSE_IMAGE)).toThrow(/cut short/);
+    expect(() => parseReply(JSON.stringify({ ...HOUSE, rooms: undefined }), HOUSE_IMAGE)).toThrow(/rooms/);
+    expect(() => parseReply(text, { width: 300, height: 400 })).toThrow(/don't fit your image/);
+  });
+
+  it("matches the example in the prompt", () => {
+    const prompt = readingPrompt(HOUSE_IMAGE);
+    const example = prompt.slice(prompt.indexOf("{\n"), prompt.indexOf("\n}\n") + 2);
+    expect(parseReply(example, HOUSE_IMAGE).rooms[0].acrossM).toBe(3.15);
+  });
 });
