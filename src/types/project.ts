@@ -38,7 +38,8 @@ export interface WallAccent {
   /** Distances from the wall's start. */
   from: number;
   to: number;
-  finish: "OAK_SLATS";
+  /** PLASTER leaves the wall as it is, for hanging art on. */
+  finish: "OAK_SLATS" | "PLASTER";
   /** Hangs a framed artwork in the middle. */
   art?: boolean;
 }

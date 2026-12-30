@@ -27,7 +27,7 @@ Plan geometry is in meters. Plan `[x, y]` maps to world `[x, 0, y]`; Y is up. `O
 
 - Never call `setState` inside `useFrame`. Use refs or `useViewerStore.getState()`.
 - `<Canvas>` lives in a `"use client"` module loaded with `next/dynamic` and `ssr: false`.
-- Never render above 2x pixel ratio. `AdaptiveResolution` starts at 1.75 and moves up or down to hold 60 fps. Use `InstancedMesh` for anything repeated. Share geometries and materials.
+- Never render above 2x pixel ratio. `AdaptiveResolution` starts at 1.75 (1.375 in rooms) and moves up or down to hold 60 fps, only while the camera is still. Use `InstancedMesh` for anything repeated. Share geometries and materials.
 - Tone mapping happens only in `PostFX.tsx`, never on the renderer.
 - Bloom starts at 1.15. Keep lit surfaces at or below about 1.0 in HDR and glowing materials at 3 or above, so only light fittings get a halo.
 - `RectAreaLight` is expensive (about 1.5 ms each on an M4). Budget per visible room: one `WindowPortal` and one `CoveLights` (two runs).
@@ -49,33 +49,33 @@ Plan geometry is in meters. Plan `[x, y]` maps to world `[x, 0, y]`; Y is up. `O
 
 ## Home (dollhouse)
 
-- `HomeStage` opens a home at its real position in the tower. `interior.open` runs 0 to 1: `setOpening` lifts and dissolves what is above, then melts the rest into the backdrop. Wrap every new tower or site material in `openable`, or it will stay visible.
+- `HomeStage` opens a home at its real position in the tower. The camera zooms in, `interior.open` runs 0 to 1, and a solid blue sheet (`coverAt`) covers the moment at `SWAP` when the home replaces the tower. The two are never on screen together from above. Wrap every new tower or site material in `openable`.
 - `warmUp` compiles and draws each material off screen before the flight. Without it the first entry freezes for about 2 s.
-- Two ways in, both through `enterHome`: a unit row opens the plan from above, and a double click on a floor (`homeToOpen` picks the home) flies in through the balcony door to eye level. Any flight is brought to rest with `hold` first, because building a home stalls the page for a moment.
+- Two ways in, both through `enterHome`: a unit row, or a double click on a floor (`homeToOpen` picks the home). Both open the plan from above. Choosing a room there steps inside. Any flight is brought to rest with `hold` first, because building a home stalls the page for a moment.
 - `CameraRig` sets the controls per view: drag turns, right-drag or Shift-drag moves within `panArea`, scroll closes in on the pointer. A press or scroll takes over from any flight round the tower.
 - Test clicks with hovering, a few pixels of wobble and 100 to 500 ms gaps. Instant scripted clicks hide real problems.
 - `lib/geometry/framing.ts` places the camera by the space the inspector leaves clear. Change `PANEL` there if the inspector's width changes.
 - `short:` is a Tailwind variant for screens under 560 px high, where open panels replace the control bars.
 - `lib/interior/shell.ts` turns a plan into walls (three-bvh-csg), floors (earcut), doors, windows and balconies. `fitOpenings` first walls up windows that face a neighbour, and makes panes full height on glass towers.
 - `lib/interior/furniture.ts` is the catalog. Pieces are drawn with `Kit`, which merges everything into one mesh per material. Add new `assetType`s there or in `MODELS`.
-- `RoomLamps` always mounts six lamps and two downlights, used or not, so every home shares the same shaders.
+- `RoomLamps` always mounts five lamps, two downlights and two area lights, used or not, so every home shares the same shaders.
 - `Wall.accents` puts oak slats, and optionally art, on part of a wall face.
 - Interior materials have `fog: false`, because the tower's haze would otherwise tint them.
 
 ## Walking inside
 
-- `homeView` is `PLAN` or `WALK`. `interior.walk` runs 0 to 1 with it: at 1 only the home's own facade dissolves, ceilings are on, and the city stays in view.
+- `homeView` is `PLAN` or `WALK`. `interior.walk` runs 0 to 1 with it: at 1 only the home's own facade is cut away, ceilings are on, and the city stays in view.
 - `lib/geometry/walkGrid.ts` works out where a visitor can stand from walls, open doors and furniture. All movement goes through it. Add a `FOOTPRINT` for every new furniture type that stands on the floor.
 - `Walker` handles clicks, keys and the wheel. Choosing a room raises `roomPicks`; `roomIn` is where the visitor actually stands.
 - `openable` materials ignore indoor lamps, or every city pixel would pay for them.
-- `lib/interior/ceiling.ts` draws all ceilings. `TrayCeiling` is used only by `/dev/rig`.
+- `lib/interior/ceiling.ts` draws all ceilings. They ignore room lamps (`withoutLights`), which would burn white spots into them. `TrayCeiling` is used only by `/dev/rig`.
 
 ## Visual direction
 
 Bright, airy luxury interiors with real contrast: fixtures and the sun light the room, never flat ambient. Keep hemisphere light at 0.45 by day and 0.25 at night.
 
 - **Tone:** AgX at exposure 1.1 plus a light grade, all in `PostFX.tsx`. `DollhouseBackdrop` colours are solved for that exact chain, so solve them again if it changes.
-- **Palette:** alabaster walls `#f4f1ec`, light oak `#c89f76`, honed limestone floors `#ebe7e0`, slate-blue accents `#4a667a`, dark bronze frames, brass fittings. Use `pbrPresets.ts`; don't add one-off colours.
+- **Palette:** alabaster walls `#f3efe8`, light oak `#c89f76`, honed limestone floors `#ebe7e0`, slate-blue accents `#4a667a`, dark bronze frames, brass fittings. Use `pbrPresets.ts`; don't add one-off colours.
 - **Sun:** Day is 16:00 and Golden Hour 17:12, so both light west-facing windows.
 - **Check:** `/dev/rig/compare` shows all three presets live.
 - **Built, reuse these:** `millwork/` (`TrayCeiling`, `SlatWall`, `FramedWindow` with its city view), `decor/` (`PendantCluster`, `FramedArt`, `Rug`, `Pillow`), `lighting/` (`WindowPortal`, `CoveLights`), `DollhouseBackdrop`.

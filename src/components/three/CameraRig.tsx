@@ -23,10 +23,13 @@ const TOWER_PAN = 10;
 /** In ROOM mode the orbit target sits just ahead of the eye, so dragging looks around in place. */
 const LOOK_DISTANCE = 0.05;
 
+/** Fastest the view swings while walking between rooms, in degrees per second. */
+const WALK_TURN = 75;
+
 const LIMITS: Record<ViewMode, { min: number; max: number; minPolar: number; maxPolar: number }> = {
   TOWER: { min: 45, max: 260, minPolar: 0.35, maxPolar: Math.PI / 2 - 0.04 },
   DOLLHOUSE: { min: 5, max: 90, minPolar: 0.1, maxPolar: Math.PI / 2 - 0.12 },
-  ROOM: { min: LOOK_DISTANCE, max: LOOK_DISTANCE, minPolar: 0.6, maxPolar: 2.4 },
+  ROOM: { min: LOOK_DISTANCE, max: LOOK_DISTANCE, minPolar: 0.8, maxPolar: 2.3 },
 };
 
 interface Flight {
@@ -126,7 +129,7 @@ export function CameraRig({ initialPose, initialMode, towerOrbit }: CameraRigPro
         // Scrolling closes in on whatever is under the pointer.
         dollyToCursor: mode !== "ROOM",
         smoothTime: 0.35,
-        draggingSmoothTime: 0.16,
+        draggingSmoothTime: 0.18,
         enabled: true,
       });
       // Moving the view climbs the tower, but slides across the floor of a home.
@@ -161,9 +164,9 @@ export function CameraRig({ initialPose, initialMode, towerOrbit }: CameraRigPro
       flight.current = null;
     };
 
-    const fly = ({ to, mode, waypoints = [], look, longest, arrive, cut, free = false }: FlightRequest) => {
-      const from = currentPose();
-      const interrupted = flight.current !== null && !flight.current.held;
+    const fly = ({ to, mode, from: start, waypoints = [], look, longest, arrive, cut, free = false }: FlightRequest) => {
+      const from = start ?? currentPose();
+      const interrupted = !start && flight.current !== null && !flight.current.held;
       drop();
       fade?.kill();
       c.enabled = false;
@@ -194,7 +197,7 @@ export function CameraRig({ initialPose, initialMode, towerOrbit }: CameraRigPro
         free,
         tween: gsap.to(progress, {
           t: 1,
-          duration: flightDuration(path, ease, longest),
+          duration: flightDuration(path, ease, longest, free ? WALK_TURN : undefined),
           ease,
         }),
       };
@@ -230,9 +233,9 @@ export function CameraRig({ initialPose, initialMode, towerOrbit }: CameraRigPro
       fly,
       hold,
       position: () => currentPose().position,
-      shift: (x, z) => {
-        const at = c.getTarget(new Vector3());
-        void c.moveTo(at.x + x, at.y, at.z + z, false);
+      move: (forward, right) => {
+        void c.forward(forward, false);
+        void c.truck(right, 0, false);
       },
       turn: (angle) => void c.rotate(angle, 0, false),
     });

@@ -19,7 +19,10 @@ export function TowerHud({ project }: { project: TowerProject }) {
   const available = units.filter((u) => u.status === "AVAILABLE").length;
   const sizes = [...new Set(homes.map((h) => h.bhkLabel))].sort().join(" and ");
   return (
-    <div className="pointer-events-none absolute inset-0 z-10 flex flex-col gap-3 p-3 sm:p-6 short:p-3">
+    <div data-walking={walking || undefined} className="pointer-events-none absolute inset-0 z-10 flex flex-col gap-3 p-3 sm:p-6 short:p-3">
+      {walking && (
+        <div aria-hidden className="absolute inset-x-0 bottom-0 -z-10 h-2/5 bg-linear-to-t from-ink/70 to-transparent" />
+      )}
       <TopBar
         name={project.name}
         detail={`${sizes} homes in ${location.city}. ${available} of ${units.length} available.`}

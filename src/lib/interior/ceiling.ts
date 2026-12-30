@@ -64,14 +64,14 @@ function addTray(kit: Kit, [x0, y0, x1, y1]: Box, height: number) {
   const [cx, cy] = [(x0 + x1) / 2, (y0 + y1) / 2];
   const top = height + RECESS;
   for (const side of [-1, 1]) {
-    kit.box("plaster", [w + 0.08, RECESS, 0.04], [cx, height + RECESS / 2, cy + side * (d / 2 + 0.02)]);
-    kit.box("plaster", [0.04, RECESS, d], [cx + side * (w / 2 + 0.02), height + RECESS / 2, cy]);
+    kit.box("ceiling", [w + 0.08, RECESS, 0.04], [cx, height + RECESS / 2, cy + side * (d / 2 + 0.02)]);
+    kit.box("ceiling", [0.04, RECESS, d], [cx + side * (w / 2 + 0.02), height + RECESS / 2, cy]);
     kit.box("ledWarm", [w, STRIP, STRIP], [cx, height + LIP + STRIP / 2, cy + side * (d / 2 - STRIP / 2)]);
     kit.box("ledWarm", [STRIP, STRIP, d], [cx + side * (w / 2 - STRIP / 2), height + LIP + STRIP / 2, cy]);
   }
   kit.card("trayGlow", w, d, [cx, top, cy], [Math.PI / 2, 0, 0]);
   // Keeps the sun out above the tray.
-  kit.box("plaster", [w + 0.1, 0.03, d + 0.1], [cx, top + 0.03, cy]);
+  kit.box("ceiling", [w + 0.1, 0.03, d + 0.1], [cx, top + 0.03, cy]);
 }
 
 /** Small recessed lights in a flat ceiling, about one every 1.5 m. */
@@ -101,7 +101,7 @@ export function buildCeilings(plan: FloorPlanTemplate) {
       box && room.roomType !== "BATHROOM" && Math.min(box[2] - box[0], box[3] - box[1]) >= TRAY_FROM
         ? ([box[0] + BORDER, box[1] + BORDER, box[2] - BORDER, box[3] - BORDER] as Box)
         : null;
-    kit.add("plaster", flatCeiling(room.polygon, tray), [0, height, 0]);
+    kit.add("ceiling", flatCeiling(room.polygon, tray), [0, height, 0]);
     if (tray) addTray(kit, tray, height);
     else addDownlights(kit, room, height);
   }

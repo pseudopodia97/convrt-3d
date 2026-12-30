@@ -21,11 +21,10 @@ const option =
 export function UnitInspector({ project }: { project: TowerProject }) {
   const unitId = useViewerStore((s) => s.selectedUnitId);
   const open = useViewerStore((s) => s.homeOpen);
-  const activeRoom = useViewerStore((s) => s.activeRoomId);
   const finish = useViewerStore((s) => s.finishPreset);
   const furnished = useViewerStore((s) => s.showFurniture);
   const sizes = useViewerStore((s) => s.showDimensions);
-  const { leaveHome, setHomeView, setActiveRoom, setFinish, setShowFurniture, setShowDimensions, setBooking } =
+  const { leaveHome, setHomeView, setFinish, setShowFurniture, setShowDimensions, setBooking } =
     useViewerStore.getState();
 
   useEffect(() => {
@@ -111,16 +110,15 @@ export function UnitInspector({ project }: { project: TowerProject }) {
           />
         </label>
         <div>
-          <p className="mb-1 text-sm text-stone">Rooms</p>
+          <p className="mb-1 text-sm text-stone">Step into a room</p>
           <ul className="divide-y divide-line">
             {plan.rooms.map((room) => (
               <li key={room.id}>
                 <button
                   type="button"
                   disabled={!open}
-                  aria-pressed={activeRoom === room.id}
-                  onClick={() => setActiveRoom(activeRoom === room.id ? null : room.id)}
-                  className="flex w-full items-baseline justify-between gap-3 py-2.5 text-left text-sm transition-colors hover:text-gold aria-pressed:text-gold"
+                  onClick={() => setHomeView("WALK", room.id)}
+                  className="flex w-full items-baseline justify-between gap-3 py-2.5 text-left text-sm transition-colors hover:text-gold"
                 >
                   {room.name}
                   <span className="text-stone tabular-nums">{roomSize(room.polygon).label}</span>
@@ -134,7 +132,7 @@ export function UnitInspector({ project }: { project: TowerProject }) {
         <button
           type="button"
           disabled={!open}
-          onClick={() => setHomeView("WALK", activeRoom ?? undefined)}
+          onClick={() => setHomeView("WALK")}
           className="flex-1 rounded-full border border-line py-3 text-sm transition-colors hover:border-gold/60 disabled:opacity-50"
         >
           Walk inside

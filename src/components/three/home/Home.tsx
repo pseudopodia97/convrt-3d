@@ -24,7 +24,7 @@ const DRACO = "/assets/draco/";
 const modelUrl = (id: string) => `/assets/models/${id}/${id}.gltf`;
 const FINISH: Record<FinishPreset, keyof PbrMaterials> = { MARBLE: "marble", OAK: "oak", STONE: "stone" };
 const FLOOR = { MARBLE: "marble", OAK: "oak", STONE: "stone", TILE: "tile", DECK: "deck" } as const;
-const NO_SHADOW = new Set<MaterialName>(["glazing", "ledWarm", "opalGlow", "warmWash"]);
+const NO_SHADOW = new Set<MaterialName>(["glazing", "ledWarm", "opalGlow", "warmWash", "sheer"]);
 
 /** Fetches everything a home needs. Called when a floor is opened, before a home is chosen. */
 export function preloadHomes() {
@@ -47,7 +47,7 @@ function Merged({ parts }: { parts: { material: MaterialName; geometry: BufferGe
       material={m[material]}
       castShadow={!NO_SHADOW.has(material)}
       receiveShadow={!NO_SHADOW.has(material)}
-      renderOrder={material === "glazing" ? 2 : material === "warmWash" ? 1 : 0}
+      renderOrder={material === "sheer" ? 3 : material === "glazing" ? 2 : material === "warmWash" ? 1 : 0}
     />
   ));
 }
@@ -73,17 +73,20 @@ function Accent({ wall, accent }: { wall: Wall; accent: WallAccent }) {
   const [x, z] = onWall(wall, (accent.from + accent.to) / 2, (left * wall.thickness) / 2);
   const [fx, fz] = onWall(wall, (accent.from + accent.to) / 2, left);
   const turn = Math.atan2(fx - x, fz - z);
-  const out = 0.05;
+  const slatted = accent.finish === "OAK_SLATS";
+  const out = slatted ? 0.05 : 0.002;
+  const large = width >= 2.8;
   return (
     <>
-      <SlatWall width={width} height={wall.height} at={[x, 0, z]} turn={turn} slatShadows={false} />
+      {slatted && <SlatWall width={width} height={wall.height} at={[x, 0, z]} turn={turn} slatShadows={false} />}
       {accent.art && (
         <FramedArt
-          width={1.4}
-          height={0.95}
+          width={large ? 1.9 : 1.4}
+          height={large ? 1.2 : 0.95}
           at={[x + Math.sin(turn) * out, 1.62, z + Math.cos(turn) * out]}
           turn={turn}
           lit={false}
+          minimal={large}
         />
       )}
     </>
@@ -94,7 +97,11 @@ function GeneratedHome({ plan, place, glassTower }: { plan: FloorPlanTemplate; p
   const m = usePbrMaterials();
   const finish = useViewerStore((s) => s.finishPreset);
   const furnished = useViewerStore((s) => s.showFurniture);
-  const shell = useMemo(() => buildShell(plan, fitOpenings(plan, place, glassTower)), [plan, place, glassTower]);
+  const openings = useMemo(() => fitOpenings(plan, place, glassTower), [plan, place, glassTower]);
+  const shell = useMemo(() => buildShell(plan, openings), [plan, openings]);
+  // A panel gives way to a window, which only some of the homes sharing this plan have.
+  const isFree = (wall: Wall, { from, to }: WallAccent) =>
+    !openings.some((o) => o.wallId === wall.id && o.offset < to && o.offset + o.width > from);
   const furniture = useMemo(() => {
     const kit = new Kit();
     addFurniture(kit, plan.furniture);
@@ -118,7 +125,7 @@ function GeneratedHome({ plan, place, glassTower }: { plan: FloorPlanTemplate; p
       <group visible={furnished}>
         <Merged parts={furniture} />
         {plan.walls.flatMap((wall) =>
-          (wall.accents ?? []).map((accent, i) => <Accent key={`${wall.id}${i}`} wall={wall} accent={accent} />),
+          (wall.accents ?? []).map((accent, i) => isFree(wall, accent) && <Accent key={`${wall.id}${i}`} wall={wall} accent={accent} />),
         )}
         {plan.furniture.map((item) => MODELS[item.assetType] && <Model key={item.id} item={item} />)}
       </group>

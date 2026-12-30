@@ -42,7 +42,7 @@ export function walkTo(place: HomePlace, grid: WalkGrid, to: Vec2, lookAt?: Vec3
     to: { position: homeToWorld(place, [end[0], EYE, end[1]]), target: homeToWorld(place, ahead) },
     mode: "ROOM",
     waypoints: route?.slice(1, -1).map(([x, y]) => homeToWorld(place, [x, EYE, y])),
-    longest: 4.5,
+    longest: 5.5,
     free: true,
     cut: route === null,
   });
@@ -142,8 +142,11 @@ export function Walker({ place, grid }: { place: HomePlace; grid: WalkGrid }) {
     const wanted = worldToHome(place, [x + d.x * ahead - d.z * aside, y, z + d.z * ahead + d.x * aside]);
     const next = grid.step(here, [wanted[0] - here[0], wanted[1] - here[1]]);
     const to = homeToWorld(place, [next[0], EYE, next[1]]);
-    api.shift(to[0] - x, to[2] - z);
-  });
+    // Split into the camera's own directions, after any sliding along a wall.
+    const [mx, mz] = [to[0] - x, to[2] - z];
+    api.move(mx * d.x + mz * d.z, mz * d.x - mx * d.z);
+    // Runs before the controls update, so a step shows in the same frame.
+  }, -2);
 
   const spotUnder = (e: ThreeEvent<MouseEvent>): Vec2 | null => {
     if (!sheet.current) return null;

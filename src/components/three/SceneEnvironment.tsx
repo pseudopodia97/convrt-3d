@@ -43,6 +43,8 @@ const HDRIS: Record<LightingPreset, HdriPreset> = {
 };
 
 const SHADOW_REFRESH_FRAMES = 20;
+/** Refreshes after the last change. Redrawing for ever would stutter every walk through a home. */
+const SHADOW_REFRESHES = 12;
 const LOW_SUN_INTENSITY = 5.5;
 const HIGH_SUN_INTENSITY = 4;
 /** The dollhouse has no ceiling, so full sun would burn out its walls. */
@@ -123,10 +125,11 @@ function HdriSource({ preset, onReady }: { preset: LightingPreset; onReady: (h: 
   return null;
 }
 
-/** Which light levels apply: a flight in or out of a home changes them at the window, not at take-off. */
+/** Which light levels apply. In a tower scene they change with what is shown, not at take-off. */
 function lightingMode(viewMode: ViewMode): ViewMode {
-  if (interior.open === 0 || viewMode === "DOLLHOUSE") return viewMode;
-  return interior.indoors || interior.walk < 0.5 ? "ROOM" : "TOWER";
+  if (!interior.staged) return viewMode;
+  if (interior.open < SWAP) return "TOWER";
+  return interior.walk > 0.5 ? "ROOM" : "DOLLHOUSE";
 }
 
 interface SceneEnvironmentProps {
@@ -146,7 +149,7 @@ export function SceneEnvironment({ shadowRadius = 12, shadowCenterY = 0 }: Scene
   const target = useMemo(() => new Object3D(), []);
   const wanted = useRef<LoadedHdri | null>(null);
   const shown = useRef<LoadedHdri | null>(null);
-  const live = useRef({ hour: useViewerStore.getState().sunHour, fade: 0, inside: false, roof: 1, sky: 1, frame: 0, shadowHour: -1 });
+  const live = useRef({ hour: useViewerStore.getState().sunHour, fade: 0, inside: false, roof: 1, sky: 1, frame: 0, shadowHour: -1, refreshes: 0, scene: "" });
 
   const onReady = useMemo(() => (h: LoadedHdri) => void (wanted.current = h), []);
 
@@ -173,7 +176,7 @@ export function SceneEnvironment({ shadowRadius = 12, shadowCenterY = 0 }: Scene
     if (sun.current) {
       const high = MathUtils.smoothstep(elevationDeg, 4, 35);
       // Shadows cover the whole tower, or closely fit the home that has been opened.
-      const inside = interior.open > SWAP;
+      const inside = interior.open >= SWAP;
       if (inside !== l.inside) {
         l.inside = inside;
         const { shadow } = sun.current;
@@ -199,7 +202,14 @@ export function SceneEnvironment({ shadowRadius = 12, shadowCenterY = 0 }: Scene
       // Redraw shadows while the sun moves, and now and then to pick up newly loaded objects.
       l.frame += 1;
       const moving = Math.abs(l.hour - l.shadowHour) > 0.002;
-      if (moving || l.frame % SHADOW_REFRESH_FRAMES === 0) {
+      // The tower scene settles; elsewhere objects may still be loading.
+      const { showFurniture, selectedUnitId } = useViewerStore.getState();
+      const shows = `${selectedUnitId}${showFurniture}${inside}${interior.walk > 0.5}`;
+      if (moving || shows !== l.scene) l.refreshes = 0;
+      l.scene = shows;
+      const due = l.frame % SHADOW_REFRESH_FRAMES === 0 && l.refreshes < SHADOW_REFRESHES;
+      if (due) l.refreshes += 1;
+      if (moving || due) {
         sun.current.shadow.needsUpdate = true;
         l.shadowHour = l.hour;
       }

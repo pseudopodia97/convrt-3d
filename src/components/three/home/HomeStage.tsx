@@ -6,25 +6,24 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { MathUtils, Mesh, type Group, type PerspectiveCamera } from "three";
 import { orbitWaypoints, type CameraPose } from "@/lib/geometry/cameraPath";
 import { clearArea, dollhouseDistance } from "@/lib/geometry/framing";
-import { fitOpenings, homeToWorld, placeHome, worldToHome, type HomePlace } from "@/lib/geometry/homePlacement";
+import { fitOpenings, homeToWorld, placeHome, type HomePlace } from "@/lib/geometry/homePlacement";
 import type { TowerLayout, TowerProject } from "@/lib/geometry/towerLayout";
-import { balconyDoor, buildWalkGrid, type BalconyDoor, type WalkGrid } from "@/lib/geometry/walkGrid";
+import { buildWalkGrid, type WalkGrid } from "@/lib/geometry/walkGrid";
 import { useViewerStore } from "@/store/useViewerStore";
 import type { FloorPlanTemplate, Vec2, Vec3 } from "@/types/project";
 import { getCamera } from "../cameraApi";
-import { interior } from "../interior";
+import { interior, SWAP } from "../interior";
 import { setOpening, towerUniforms } from "../tower/towerState";
 import { Home, preloadHomes } from "./Home";
 import { EYE, walkTo } from "./Walker";
 import { warmUp } from "./warmUp";
 
-/** The tower has melted into the backdrop by here, so it can stop being drawn. */
-const GONE = 0.92;
+/** Meters from the end of the flight at which the tower starts to fade. */
+const NEARLY = 45;
+/** Seconds for the tower to fade to blue and the home to appear out of it, or the reverse. */
+const SWITCH = 2;
 /** Camera height above the home, as an angle from the horizon. */
 const PITCH = 0.96;
-
-/** Times the final distance from the axis beyond which a flight starts from the overview. */
-const FAR = 1.8;
 
 const screenArea = () => clearArea(window.innerWidth, window.innerHeight);
 
@@ -43,30 +42,6 @@ function homePose(place: HomePlace): CameraPose {
     y + 0.6,
     z - Math.sin(azimuth) * shift + Math.cos(azimuth) * drop,
   ];
-  return {
-    position: [
-      target[0] + Math.sin(azimuth) * across,
-      target[1] + Math.sin(PITCH) * distance,
-      target[2] + Math.cos(azimuth) * across,
-    ],
-    target,
-  };
-}
-
-/** Closer view of one room, from the side the camera is already on. */
-function roomPose(place: HomePlace, plan: FloorPlanTemplate, roomId: string, from: Vec3): CameraPose | null {
-  const room = plan.rooms.find((r) => r.id === roomId);
-  if (!room) return null;
-  const xs = room.polygon.map((p) => p[0]);
-  const ys = room.polygon.map((p) => p[1]);
-  const [w, d] = [Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)];
-  const area = screenArea();
-  const middle = homeToWorld(place, [(Math.max(...xs) + Math.min(...xs)) / 2, 0.7, (Math.max(...ys) + Math.min(...ys)) / 2]);
-  const distance = Math.max(w, d) * (area.stacked ? 1.7 : 1.05 * Math.max(1, 1.25 / area.aspect)) + 3.2;
-  const azimuth = Math.atan2(from[0] - middle[0], from[2] - middle[2]);
-  const shift = distance * area.shift;
-  const target: Vec3 = [middle[0] + Math.cos(azimuth) * shift, middle[1], middle[2] - Math.sin(azimuth) * shift];
-  const across = Math.cos(PITCH) * distance;
   return {
     position: [
       target[0] + Math.sin(azimuth) * across,
@@ -105,12 +80,6 @@ const poseIn = (place: HomePlace, at: Vec2, lookAt: Vec3): CameraPose => ({
   target: homeToWorld(place, lookAt),
 });
 
-/** Points on a straight line out from the balcony door, nearest first, at eye level then rising. */
-const runway = (place: HomePlace, { gap, out }: BalconyDoor, distances: number[]) =>
-  distances.map((d) =>
-    homeToWorld(place, [gap[0] + out[0] * d, EYE + Math.max(0, d - 6) * 0.12, gap[1] + out[1] * d]),
-  );
-
 /** With reduced motion, the tower switches in one step while the camera's fade has the screen dark. */
 function openingTiming(duration: number, delay = 0): gsap.TweenVars {
   return window.matchMedia("(prefers-reduced-motion: reduce)").matches
@@ -131,7 +100,7 @@ interface HomeStageProps {
 
 /**
  * Opens a home inside the tower. The home is built at its real position, compiled while still
- * hidden, then revealed as the floors above it rise and dissolve.
+ * hidden. The camera zooms towards the floor, the tower fades to blue, and the home appears alone.
  */
 export function HomeStage({ project, layout, children, clearance, floorPose }: HomeStageProps) {
   // Stays set after leaving, until the tower has closed again. A new object for every visit.
@@ -143,7 +112,7 @@ export function HomeStage({ project, layout, children, clearance, floorPose }: H
     const place = unit && plan && placeHome(layout, project.units, unit, plan);
     if (!unit || !plan || !place) return null;
     const openings = fitOpenings(plan, place, project.site.facadeStyle !== "MODERN_CONCRETE");
-    return { unit, plan, place, grid: buildWalkGrid(plan, openings), door: balconyDoor(plan, openings) };
+    return { unit, plan, place, grid: buildWalkGrid(plan, openings) };
   }, [project, layout, visit]);
 
   const outdoors = useRef<Group>(null);
@@ -153,67 +122,40 @@ export function HomeStage({ project, layout, children, clearance, floorPose }: H
   const roof = useRef<gsap.core.Tween | null>(null);
   /** Coming down into a room: the ceiling closes once the camera is under it. */
   const landing = useRef(false);
+  /** Where a flight to a home ends, until it is close enough for the tower to fade. */
+  const nearing = useRef<Vec3 | null>(null);
 
   const onReady = useCallback(() => {
     if (!shown) return;
     const { gl, scene, camera } = get();
     const stage = group.current;
     if (!stage) return;
-    const { place, plan, grid, door } = shown;
+    const { place, plan } = shown;
     interior.centre.set(...place.centre);
     interior.radius = Math.hypot(place.width, place.depth) / 2 + 3;
     const corners = plan.rooms.flatMap((r) => r.polygon.map(([x, y]) => homeToWorld(place, [x, 0, y])));
     const [xs, zs] = [corners.map((c) => c[0]), corners.map((c) => c[2])];
     const edge = 0.35;
     towerUniforms.openBox.value.set(Math.min(...xs) - edge, Math.max(...xs) + edge, Math.min(...zs) - edge, Math.max(...zs) + edge);
-    const walking = useViewerStore.getState().homeView === "WALK";
     roof.current?.kill();
     landing.current = false;
-    interior.walk = walking ? 1 : 0;
+    interior.walk = 0;
 
     void warmUp(gl, scene, camera, stage).then(() => {
       const state = useViewerStore.getState();
       const api = getCamera();
       if (state.selectedUnitId !== shown.unit.unitId || !api || group.current !== stage) return;
       const from = api.position();
-      if (walking) {
-        const living = standIn(plan, grid, null);
-        const done = () => useViewerStore.getState().setHomeOpen(true);
-        tween.current?.kill();
-        if (!door) {
-          api.fly({ to: poseIn(place, living.at, living.lookAt), mode: "ROOM", cut: true });
-          tween.current = gsap.to(interior, { open: 1, duration: 0.01, delay: 0.18, onComplete: done });
-          return;
-        }
-        // Round to the balcony, straight in through its open door, to a spot just inside.
-        const { gap, out } = door;
-        const inside = grid.nearest([gap[0] - out[0] * 1.1, gap[1] - out[1] * 1.1]) ?? living.at;
-        const [entry] = runway(place, door, [24]);
-        const far = Math.hypot(from[0] - entry[0], from[2] - entry[2]) > 60;
-        api.fly({
-          to: poseIn(place, inside, [living.at[0], 1.25, living.at[1]]),
-          mode: "ROOM",
-          look: "target",
-          longest: 7.5,
-          arrive: true,
-          waypoints: [
-            ...orbitWaypoints(from, entry, clearance),
-            ...runway(place, door, [24, 16, 10, 6, 3, 1.2, 0]),
-          ],
-        });
-        tween.current = gsap.to(interior, { open: 1, ...openingTiming(3, far ? 2 : 0), onComplete: done });
-        return;
-      }
       const to = homePose(place);
-      // From the overview, the camera closes in on the floor before the tower opens.
-      const far = Math.hypot(from[0], from[2]) > Math.hypot(to.position[0], to.position[2]) * FAR;
-      api.fly({ to, mode: "DOLLHOUSE", look: "target", waypoints: orbitWaypoints(from, to.position, clearance) });
-      tween.current?.kill();
-      tween.current = gsap.to(interior, {
-        open: 1,
-        ...openingTiming(4.2, far ? 1.3 : 0),
-        onComplete: () => useViewerStore.getState().setHomeOpen(true),
+      // Zooms in on the floor first. The tower only fades once the camera is nearly there.
+      api.fly({
+        to,
+        mode: "DOLLHOUSE",
+        look: "target",
+        arrive: Math.hypot(from[0] - to.position[0], from[2] - to.position[2]) > NEARLY,
+        waypoints: orbitWaypoints(from, to.position, clearance),
       });
+      nearing.current = to.position;
     });
   }, [shown, get, clearance]);
 
@@ -234,6 +176,7 @@ export function HomeStage({ project, layout, children, clearance, floorPose }: H
           tween.current?.kill();
           roof.current?.kill();
           landing.current = false;
+          nearing.current = null;
           if (interior.open === 0) {
             setVisit(null);
             // Left before the home was ready, with the camera stopped on its way to the floor.
@@ -243,38 +186,33 @@ export function HomeStage({ project, layout, children, clearance, floorPose }: H
             api.fly({ to, mode: "TOWER", look: "target", waypoints: orbitWaypoints(from, to.position, clearance) });
             return;
           }
-          const from = api.position();
           const floor = shown?.unit.floor ?? 1;
-          // From inside, walk out through the balcony door and turn back to face the tower.
-          const door = shown && interior.indoors && interior.walk > 0.5 ? shown.door : null;
-          const route = door && shown?.grid.route(worldToHome(shown.place, from), door.gap);
-          if (shown && door && route) {
-            const path = runway(shown.place, door, [1.2, 3, 7, 14]);
-            const outside = path[path.length - 1];
-            const to = floorPose(floor, outside);
-            api.fly({
-              to,
-              mode: "TOWER",
-              waypoints: [
-                ...route.slice(1).map(([x, y]) => homeToWorld(shown.place, [x, EYE, y])),
-                ...path,
-                ...orbitWaypoints(outside, to.position, clearance),
-              ],
+          const closed = () => {
+            setVisit(null);
+            const next = useViewerStore.getState().selectedUnitId;
+            if (next) enter(next);
+          };
+          if (interior.walk > 0.5) {
+            // From inside a room the view fades to blue, then opens on the tower from outside.
+            useViewerStore.getState().setTransitioning(true);
+            tween.current = gsap.to(interior, {
+              open: SWAP - 0.01,
+              ...openingTiming(SWITCH * 0.4),
+              onComplete: () => {
+                interior.walk = 0;
+                const to = floorPose(floor, homePose(shown!.place).position);
+                const [x, y, z] = to.position;
+                const near: CameraPose = { position: [x * 0.8, y - 3, z * 0.8], target: to.target };
+                api.fly({ from: near, to, mode: "TOWER", look: "target" });
+                tween.current = gsap.to(interior, { open: 0, ...openingTiming(SWITCH * 0.5), onComplete: closed });
+              },
             });
-          } else {
-            const to = floorPose(floor, from);
-            api.fly({ to, mode: "TOWER", look: "target", waypoints: orbitWaypoints(from, to.position, clearance) });
+            return;
           }
-          tween.current = gsap.to(interior, {
-            open: 0,
-            ...openingTiming(3.2, route ? 2.4 : 0),
-            onComplete: () => {
-              interior.walk = 0;
-              setVisit(null);
-              const next = useViewerStore.getState().selectedUnitId;
-              if (next) enter(next);
-            },
-          });
+          const from = api.position();
+          const to = floorPose(floor, from);
+          api.fly({ to, mode: "TOWER", look: "target", waypoints: orbitWaypoints(from, to.position, clearance) });
+          tween.current = gsap.to(interior, { open: 0, walk: 0, ...openingTiming(SWITCH), onComplete: closed });
         } else if (shown && s.selectedUnitId && s.homeOpen && s.homeView !== before.homeView) {
           roof.current?.kill();
           landing.current = s.homeView === "WALK";
@@ -293,26 +231,22 @@ export function HomeStage({ project, layout, children, clearance, floorPose }: H
           if (s.roomPicks === before.roomPicks || !s.activeRoomId) return;
           const { at, lookAt } = standIn(shown.plan, shown.grid, s.activeRoomId);
           walkTo(shown.place, shown.grid, at, lookAt);
-        } else if (shown && s.selectedUnitId && s.homeOpen && s.activeRoomId !== before.activeRoomId) {
-          const to = s.activeRoomId
-            ? roomPose(shown.place, shown.plan, s.activeRoomId, api.position())
-            : homePose(shown.place);
-          if (to) api.fly({ to, mode: "DOLLHOUSE", look: "target" });
         }
       }),
     [shown, clearance, floorPose],
   );
 
-  useEffect(
-    () => () => {
+  useEffect(() => {
+    interior.staged = true;
+    return () => {
       tween.current?.kill();
       roof.current?.kill();
       interior.open = interior.walk = 0;
-      interior.indoors = false;
+      interior.indoors = interior.staged = false;
       towerUniforms.openGain.value = 1;
-      setOpening(0, 0, 0, 0, 1);
-    },
-    [],
+      setOpening(false, 0, 0, 0, 1);
+    };
+  }, [],
   );
 
   useEffect(
@@ -328,13 +262,10 @@ export function HomeStage({ project, layout, children, clearance, floorPose }: H
     let width = window.innerWidth;
     let timer = 0;
     const refit = () => {
-      const { homeOpen, homeView, isTransitioning, activeRoomId } = useViewerStore.getState();
+      const { homeOpen, homeView, isTransitioning } = useViewerStore.getState();
       const api = getCamera();
       if (!shown || !api || !homeOpen || isTransitioning || homeView === "WALK") return;
-      const to = activeRoomId
-        ? roomPose(shown.place, shown.plan, activeRoomId, api.position())
-        : homePose(shown.place);
-      if (to) api.fly({ to, mode: "DOLLHOUSE", look: "target" });
+      api.fly({ to: homePose(shown.place), mode: "DOLLHOUSE", look: "target" });
     };
     const resized = () => {
       if (window.innerWidth === width) return;
@@ -362,6 +293,20 @@ export function HomeStage({ project, layout, children, clearance, floorPose }: H
       roof.current = gsap.to(interior, { walk: 1, duration: 0.9, ease: "sine.out" });
     }
 
+    const end = nearing.current;
+    if (end) {
+      const { isTransitioning } = useViewerStore.getState();
+      if (!isTransitioning || Math.hypot(x - end[0], y - end[1], z - end[2]) < NEARLY) {
+        nearing.current = null;
+        tween.current?.kill();
+        tween.current = gsap.to(interior, {
+          open: 1,
+          ...openingTiming(SWITCH),
+          onComplete: () => useViewerStore.getState().setHomeOpen(true),
+        });
+      }
+    }
+
     const ease = 1 - Math.exp(-Math.min(delta, 0.1) * 3);
     const lens = camera as PerspectiveCamera;
     const wide = interior.indoors && interior.walk > 0.5;
@@ -373,13 +318,14 @@ export function HomeStage({ project, layout, children, clearance, floorPose }: H
     const gain = towerUniforms.openGain;
     gain.value = MathUtils.lerp(gain.value, wide ? VIEW_GAIN : 1, ease);
 
-    setOpening(open, interior.walk, interior.centre.y, layout.floorHeight, gl.domElement.height);
-    if (group.current) group.current.visible = open > 0;
+    const home = open >= SWAP;
+    setOpening(home, interior.walk, level, layout.floorHeight, gl.domElement.height);
+    if (group.current) group.current.visible = home;
     const world = outdoors.current;
     if (!world) return;
-    world.visible = open < GONE || interior.walk > 0;
-    // The dissolving floors would otherwise keep the home in their shade.
-    const casts = open < 0.3;
+    world.visible = !home || interior.walk > 0;
+    // The floors above would otherwise keep the home in their shade.
+    const casts = !home;
     if (casts !== casting.current) {
       casting.current = casts;
       world.traverse((o) => {

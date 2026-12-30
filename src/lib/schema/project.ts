@@ -52,7 +52,7 @@ export const wallSchema = z.object({
         side: z.enum(["LEFT", "RIGHT"]),
         from: z.number().min(0),
         to: positive,
-        finish: z.literal("OAK_SLATS"),
+        finish: z.enum(["OAK_SLATS", "PLASTER"]),
         art: z.boolean().optional(),
       }),
     )

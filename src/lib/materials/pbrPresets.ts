@@ -1,6 +1,7 @@
 "use client";
 
 import { coveWash } from "./coveWash";
+import { withoutLights } from "./withoutLights";
 import { useTexture } from "@react-three/drei";
 import { honedRoughness, wovenHeight } from "./proceduralTextures";
 import {
@@ -46,7 +47,7 @@ const TEXTURED = {
   stone: { id: "honed_limestone", maps: ["diff"], size: 4.8, color: "#ffffff", roughness: 0.42 },
   // The deck photo is almost pure red, so only its relief is used.
   deck: { id: "wood_floor_deck", maps: ["nor", "arm"], size: 2, color: "#a88d70", roughness: 1, normal: 0.8, env: 0.7 },
-  plaster: { id: "painted_plaster_wall", maps: ["nor", "arm"], size: 2.5, color: "#f4f1ec", roughness: 1, normal: 0.12 },
+  plaster: { id: "painted_plaster_wall", maps: ["nor", "arm"], size: 1.6, color: "#f3efe8", roughness: 0.96, normal: 0.4 },
   linen: { id: "rough_linen", maps: ["nor", "arm"], size: 0.5, color: "#ddd5c7", roughness: 1, normal: 1 },
 } as const satisfies Record<string, TexturedPreset>;
 
@@ -161,9 +162,27 @@ function buildMaterials(t: Record<string, Texture>) {
       bumpScale: 1.1,
     });
   const weave = wovenHeight(0.4);
+  // Room lamps stand in for whole fixtures and hang just below the ceiling, where they would burn
+  // a white spot into it. Ceilings are lit by the sky and their own coves instead.
+  const ceiling = withoutLights(textured.plaster.clone(), "POINT");
+  ceiling.name = "ceiling";
+  // A little of the light bounced up from the floor.
+  ceiling.emissive.set("#f3e6d4");
+  ceiling.emissiveIntensity = 0.12;
 
   const set = {
     ...textured,
+    ceiling,
+    /** Thin curtain that softens a view without hiding it. */
+    sheer: new MeshStandardMaterial({
+      name: "sheer",
+      color: "#f6f1e8",
+      roughness: 0.95,
+      transparent: true,
+      opacity: 0.62,
+      side: DoubleSide,
+      depthWrite: false,
+    }),
     bedding: fabric("bedding", "#efeae1", "#ffffff"),
     /** Matte cabinet fronts. */
     lacquer: new MeshStandardMaterial({ name: "lacquer", color: "#e6dfd3", roughness: 0.42 }),
@@ -249,15 +268,16 @@ function buildMaterials(t: Record<string, Texture>) {
       depthWrite: false,
     }),
     /** The raised part of a ceiling, lit from the cove round its edge. */
-    trayGlow: new MeshStandardMaterial({
+    trayGlow: withoutLights(new MeshStandardMaterial({
       name: "trayGlow",
-      color: "#f4f1ec",
+      color: "#f3efe8",
       roughness: 1,
       emissive: new Color("#ffd3a1"),
       emissiveMap: coveWash(),
       emissiveIntensity: 0.55,
       shadowSide: DoubleSide,
-    }),
+    }), "POINT"),
+    steel: new MeshStandardMaterial({ name: "steel", color: "#b9b6b0", metalness: 1, roughness: 0.28 }),
     ledWarm: new MeshStandardMaterial({
       name: "ledWarm",
       color: "#000000",

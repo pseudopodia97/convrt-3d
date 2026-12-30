@@ -78,3 +78,15 @@ export function UnderCabinetLight({ length, at, turn }: { length: number; at: Ve
     </group>
   );
 }
+
+const PANEL: PresetLevels = {
+  DAY: { intensity: 2.4 },
+  GOLDEN_HOUR: { intensity: 2.8 },
+  NIGHT: { intensity: 3.6 },
+};
+
+/** Broad, soft light from the ceiling: even over a large room, with no bright spot above it. */
+export function CeilingPanel({ size, at }: { size: [width: number, depth: number]; at: Vec3 }) {
+  const light = usePresetLight<RectAreaLight>(PANEL);
+  return <rectAreaLight ref={light} args={["#ffe2bd", 0, ...size]} position={at} rotation-x={-Math.PI / 2} />;
+}

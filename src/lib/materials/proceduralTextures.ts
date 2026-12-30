@@ -146,3 +146,36 @@ export function colourTexture(canvas: HTMLCanvasElement) {
   texture.anisotropy = 8;
   return texture;
 }
+
+/** Quiet geometric piece: a sun over two overlapping hills on bare paper. */
+export function minimalPainting(aspect: number) {
+  const random = seeded(21);
+  const canvas = document.createElement("canvas");
+  canvas.width = 1536;
+  canvas.height = Math.round(1536 / aspect);
+  const ctx = canvas.getContext("2d")!;
+  const { width: w, height: h } = canvas;
+  ctx.fillStyle = "#efe8dc";
+  ctx.fillRect(0, 0, w, h);
+  const disc = (x: number, y: number, r: number, colour: string) => {
+    ctx.fillStyle = colour;
+    ctx.beginPath();
+    ctx.arc(x * w, y * h, r * h, 0, Math.PI * 2);
+    ctx.fill();
+  };
+  // Everything sits inside a wide margin of paper.
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(w * 0.1, h * 0.14, w * 0.8, h * 0.72);
+  ctx.clip();
+  disc(0.62, 0.42, 0.2, "#c89f76");
+  disc(0.3, 1.12, 0.62, "#4a667a");
+  disc(0.68, 1.3, 0.66, "#b9a88f");
+  ctx.restore();
+  // Paper grain
+  for (let i = 0; i < 9000; i++) {
+    ctx.fillStyle = random() > 0.5 ? "rgba(255,255,255,0.10)" : "rgba(60,45,30,0.05)";
+    ctx.fillRect(random() * w, random() * h, 1 + random() * 3, 1 + random() * 3);
+  }
+  return canvas;
+}

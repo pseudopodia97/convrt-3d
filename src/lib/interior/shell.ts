@@ -1,7 +1,8 @@
 import earcut from "earcut";
-import { BufferAttribute, BufferGeometry } from "three";
+import { BufferAttribute, BufferGeometry, PlaneGeometry } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { Brush, Evaluator, SUBTRACTION } from "three-bvh-csg";
+import { pointInPolygon } from "@/lib/geometry/polygon";
 import { metricBox } from "@/lib/geometry/metricGeometry";
 import { doorSwing, isIndoors, onWall, SLID, SLIDING, slidingPanels, wallLength } from "@/lib/geometry/homePlacement";
 import type { FloorPlanTemplate, Opening, Vec2, Wall } from "@/types/project";
@@ -9,6 +10,10 @@ import { Kit } from "./kit";
 
 const CAP = 0.03;
 const SKIRTING = 0.1;
+const SKIRTING_DEPTH = 0.018;
+/** Oak casing round a doorway: its width, and how far it stands off the wall. */
+const CASING = 0.07;
+const CASING_DEPTH = 0.022;
 const FRAME = 0.05;
 
 /** Rotation about Y that turns +X to run along the wall. The wall's left side is then -Z. */
@@ -95,21 +100,61 @@ function addSlider(kit: Kit, o: Opening, x: number) {
   }
 }
 
+/** Flat oak boards framing a doorway on each indoor side of its wall. */
+function addCasing(kit: Kit, plan: FloorPlanTemplate, wall: Wall, o: Opening) {
+  const x = o.offset + o.width / 2;
+  for (const left of [1, -1]) {
+    if (!isIndoors(plan, onWall(wall, x, left * (wall.thickness / 2 + 0.1)))) continue;
+    const z = -left * (wall.thickness / 2 + CASING_DEPTH / 2);
+    for (const side of [-1, 1]) {
+      kit.box("oakPanel", [CASING, o.height + CASING, CASING_DEPTH], [x + side * (o.width / 2 + CASING / 2 - 0.008), (o.height + CASING) / 2, z]);
+    }
+    kit.box("oakPanel", [o.width - 0.016, CASING, CASING_DEPTH], [x, o.height + CASING / 2, z]);
+  }
+}
+
+/** Depth of a curtain's folds, and how far apart they are. */
+const FOLD = 0.035;
+const PLEAT = 0.13;
+
+/** Two sheer curtains, floor to ceiling, drawn partly across a window. */
+function addCurtains(kit: Kit, wall: Wall, o: Opening, left: number) {
+  const height = wall.height - 0.05;
+  const z = -left * (wall.thickness / 2 + 0.1);
+  const [from, to] = [Math.max(0.1, o.offset - 0.35), Math.min(wallLength(wall) - 0.1, o.offset + o.width + 0.35)];
+  kit.box("bronze", [to - from, 0.025, 0.05], [(from + to) / 2, height + 0.03, z]);
+  const width = (to - from) * 0.36;
+  for (const start of [from, to - width]) {
+    const cloth = new PlaneGeometry(width, height, Math.ceil(width / (PLEAT / 8)), 1);
+    const { position } = cloth.attributes;
+    for (let i = 0; i < position.count; i++) position.setZ(i, Math.sin((position.getX(i) / PLEAT) * Math.PI * 2) * FOLD);
+    cloth.computeVertexNormals();
+    kit.add("sheer", cloth, [start + width / 2, height / 2 + 0.01, z]);
+  }
+}
+
 function addDoor(kit: Kit, plan: FloorPlanTemplate, wall: Wall, o: Opening) {
   const x = o.offset + o.width / 2;
-  const depth = wall.thickness + 0.03;
+  const depth = wall.thickness + 0.006;
+  // Lining of the opening, with a stop that the closed leaf rests against.
   for (const side of [-1, 1]) {
-    kit.box("trim", [0.035, o.height, depth], [x + side * (o.width / 2 - 0.0175), o.height / 2, 0]);
+    kit.box("oakPanel", [0.035, o.height, depth], [x + side * (o.width / 2 - 0.0175), o.height / 2, 0]);
+    kit.box("oakPanel", [0.012, o.height - 0.035, 0.03], [x + side * (o.width / 2 - 0.041), (o.height - 0.035) / 2, 0]);
   }
-  kit.box("trim", [o.width, 0.035, depth], [x, o.height - 0.0175, 0]);
+  kit.box("oakPanel", [o.width - 0.07, 0.035, depth], [x, o.height - 0.0175, 0]);
+  addCasing(kit, plan, wall, o);
   const swing = doorSwing(plan, wall, o);
   const leaf = o.width - 0.08;
   const face = -Math.sign(swing) * (wall.thickness / 2 - 0.02);
   kit.place([o.offset + 0.04, 0, face], swing, () => {
     kit.box("oakPanel", [leaf, o.height - 0.05, 0.042], [leaf / 2, (o.height - 0.05) / 2 + 0.008, 0]);
     for (const side of [-1, 1]) {
-      kit.box("bronze", [0.016, 0.34, 0.016], [leaf - 0.07, 1.05, side * 0.05]);
-      for (const y of [0.92, 1.18]) kit.box("bronze", [0.012, 0.012, 0.03], [leaf - 0.07, y, side * 0.034]);
+      // Lever handle on a round plate, with a keyhole plate below.
+      const [at, y] = [leaf - 0.065, 1.02];
+      kit.rod("brass", 0.026, 0.008, [at, y, side * 0.025], { rot: [Math.PI / 2, 0, 0], sides: 28 });
+      kit.rod("brass", 0.02, 0.006, [at, y - 0.09, side * 0.024], { rot: [Math.PI / 2, 0, 0], sides: 24 });
+      kit.rod("brass", 0.009, 0.045, [at, y, side * 0.046], { rot: [Math.PI / 2, 0, 0], sides: 16 });
+      kit.box("brass", [0.125, 0.018, 0.014], [at - 0.053, y, side * 0.066], { radius: 0.006 });
     }
   });
 }
@@ -118,16 +163,16 @@ function addSkirting(kit: Kit, plan: FloorPlanTemplate, wall: Wall, openings: Op
   const doors = openings.filter((o) => o.sillHeight < SKIRTING).sort((a, b) => a.offset - b.offset);
   let from = 0;
   for (const stop of [...doors, null]) {
-    const to = stop ? stop.offset : wallLength(wall);
+    const to = stop ? stop.offset - CASING + 0.008 : wallLength(wall);
     const length = to - from;
     if (length > 0.05) {
       for (const left of [1, -1]) {
         const reach = wall.thickness / 2;
         if (!isIndoors(plan, onWall(wall, from + length / 2, left * (reach + 0.1)))) continue;
-        kit.box("trim", [length, SKIRTING, 0.012], [from + length / 2, SKIRTING / 2, -left * (reach + 0.006)]);
+        kit.box("oakPanel", [length, SKIRTING, SKIRTING_DEPTH], [from + length / 2, SKIRTING / 2, -left * (reach + SKIRTING_DEPTH / 2)]);
       }
     }
-    if (stop) from = stop.offset + stop.width;
+    if (stop) from = stop.offset + stop.width + CASING - 0.008;
   }
 }
 
@@ -185,8 +230,18 @@ export function buildShell(plan: FloorPlanTemplate, openings: Opening[]) {
       for (const o of on(wall)) {
         const x = o.offset + o.width / 2;
         if (o.type === "WINDOW") addFrame(kit, o.width, o.height, x, o.sillHeight, 0.08, Math.max(1, Math.round(o.width / 1.1)));
-        else if (o.width >= SLIDING) addSlider(kit, o, x);
+        else if (o.width >= SLIDING) {
+          addSlider(kit, o, x);
+          addCasing(kit, plan, wall, o);
+        }
         else addDoor(kit, plan, wall, o);
+        // Full-height windows beside the dining table get curtains.
+        const side = [1, -1].find((left) => {
+          const p = onWall(wall, x, left * (wall.thickness / 2 + 0.1));
+          const room = plan.rooms.find((r) => pointInPolygon(p, r.polygon));
+          return room?.roomType === "KITCHEN" || room?.roomType === "DINING";
+        });
+        if (o.type === "WINDOW" && side && o.sillHeight < 0.3) addCurtains(kit, wall, o, side);
       }
     });
   }

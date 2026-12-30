@@ -41,6 +41,14 @@ const slats = (side: WallAccent["side"], from: number, to: number, art = false):
   ...(art && { art }),
 });
 
+const picture = (side: WallAccent["side"], from: number, to: number): WallAccent => ({
+  side,
+  from,
+  to,
+  finish: "PLASTER",
+  art: true,
+});
+
 const door = (id: string, wallId: string, offset: number, width = 0.9, height = 2.1): Opening => ({
   id,
   wallId,
@@ -174,8 +182,8 @@ function threeBhk(): FloorPlanTemplate {
     areaSqFt: areaSqFt(rooms),
     scalePixelsPerMeter: 60,
     walls: [
-      wall("n", [0, 0], [14, 0], OUTER),
-      wall("e", [14, 0], [14, 11], OUTER),
+      wall("n", [0, 0], [14, 0], OUTER, [picture("RIGHT", 10.4, 13.4)]),
+      wall("e", [14, 0], [14, 11], OUTER, [slats("RIGHT", 0.12, 4.3)]),
       wall("s", [0, 11], [14, 11], OUTER),
       wall("w", [0, 0], [0, 11], OUTER, [slats("LEFT", 6.28, 10.88)]),
       wall("hall-w", [4.6, 0], [4.6, 11], INNER, [slats("LEFT", 7.7, 10.7, true)]),
@@ -212,6 +220,7 @@ function threeBhk(): FloorPlanTemplate {
       ["floor-lamp", 5.2, 10.4, 0],
       ["kitchen-counter", 8, 0.45, 0],
       ["kitchen-island", 8, 2.3, 0],
+      ["dining-rug", 11.9, 2.2, 0],
       ["dining-table", 11.9, 2.2, 0],
       ["dining-chair", 11.3, 1.3, 0],
       ["dining-chair", 12.5, 1.3, 0],
@@ -346,11 +355,11 @@ function fourBhk(): FloorPlanTemplate {
       wall("e", [17, 0], [17, 12.5], OUTER),
       wall("s", [0, 12.5], [17, 12.5], OUTER),
       wall("w", [0, 0], [0, 12.5], OUTER, [slats("LEFT", 6.68, 12.38)]),
-      wall("hall-w", [5, 0], [5, 12.5], INNER, [slats("LEFT", 8.4, 12, true)]),
+      wall("hall-w", [5, 0], [5, 12.5], INNER, [slats("LEFT", 8.4, 11, true)]),
       wall("guest-s", [0, 4], [5, 4]),
       wall("primary-n", [0, 6.6], [5, 6.6]),
       wall("hall-e", [6.4, 0], [6.4, 3.4]),
-      wall("east-w", [12, 0], [12, 12.5]),
+      wall("east-w", [12, 0], [12, 12.5], INNER, [slats("RIGHT", 0.12, 4.9, true)]),
       wall("bath2-n", [12, 6], [17, 6]),
       wall("bath2-s", [12, 8.2], [17, 8.2]),
     ],
@@ -382,6 +391,7 @@ function fourBhk(): FloorPlanTemplate {
       ["floor-lamp", 5.6, 11.9, 0],
       ["kitchen-counter", 8.6, 0.45, 0],
       ["kitchen-island", 8.2, 2.2, 0],
+      ["dining-rug", 10.6, 3.2, 90],
       ["dining-table", 10.6, 3.2, 90],
       ["dining-chair", 9.7, 2.6, 90],
       ["dining-chair", 9.7, 3.8, 90],

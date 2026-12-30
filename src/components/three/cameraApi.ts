@@ -5,6 +5,8 @@ import type { Vec3 } from "@/types/project";
 export interface FlightRequest {
   to: CameraPose;
   mode: ViewMode;
+  /** Starts here instead of where the camera is. For use while the view is covered. */
+  from?: CameraPose;
   waypoints?: Vec3[];
   look?: FlightLook;
   /** Longest the flight may take, in seconds, unless the view would then turn too fast. */
@@ -13,7 +15,7 @@ export interface FlightRequest {
   arrive?: boolean;
   /** Dips to black instead of flying, for places with no way through. */
   cut?: boolean;
-  /** A press or scroll stops it. Flights round the tower always allow this. */
+  /** A walk: a press or scroll stops it, and it turns gently. */
   free?: boolean;
 }
 
@@ -23,8 +25,8 @@ export interface CameraApi {
   hold: (onStill: () => void) => void;
   /** Current camera position, for callers that choose a route. */
   position: () => Vec3;
-  /** Moves the camera and its target together, in meters. */
-  shift: (x: number, z: number) => void;
+  /** Moves the camera along the ground, in meters, keeping its view. */
+  move: (forward: number, right: number) => void;
   /** Turns the view, in radians. */
   turn: (angle: number) => void;
 }

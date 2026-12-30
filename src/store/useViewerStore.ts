@@ -56,7 +56,8 @@ interface ViewerState {
   setFilters: (filters: Partial<UnitFilters>) => void;
   setShowSunPath: (showSunPath: boolean) => void;
   setSunInUse: (sunInUse: boolean) => void;
-  enterHome: (unitId: string, homeView?: HomeView) => void;
+  /** Opens a home as a plan seen from above. */
+  enterHome: (unitId: string) => void;
   /** Steps into a room, or back out to the plan. */
   setHomeView: (homeView: HomeView, roomId?: string) => void;
   setRoomIn: (roomIn: string | null) => void;
@@ -112,8 +113,8 @@ export const useViewerStore = create<ViewerState>()((set) => ({
   setFilters: (filters) => set((s) => ({ filters: { ...s.filters, ...filters } })),
   setShowSunPath: (showSunPath) => set({ showSunPath }),
   setSunInUse: (sunInUse) => set({ sunInUse }),
-  enterHome: (selectedUnitId, homeView = "PLAN") =>
-    set({ selectedUnitId, homeView, activeRoomId: null, roomIn: null, homeOpen: false, turning: false }),
+  enterHome: (selectedUnitId) =>
+    set({ selectedUnitId, homeView: "PLAN", activeRoomId: null, roomIn: null, homeOpen: false, turning: false }),
   setHomeView: (homeView, roomId) => set({ homeView, activeRoomId: roomId ?? null, roomIn: null, turning: false }),
   setRoomIn: (roomIn) => set({ roomIn }),
   setTurning: (turning) => set({ turning }),

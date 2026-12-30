@@ -6,12 +6,12 @@ const CEILING = 2.7;
 const GAP = 0.005;
 
 /** A row of flat cabinet fronts facing +Z, each separated by a visible gap. */
-function fronts(kit: Kit, material: MaterialName, x0: number, x1: number, y0: number, y1: number, z: number, columns: number, rows = 1) {
+function fronts(kit: Kit, material: MaterialName, x0: number, x1: number, y0: number, y1: number, z: number, columns: number, rows = 1, gap = GAP) {
   const w = (x1 - x0) / columns;
   const h = (y1 - y0) / rows;
   for (let i = 0; i < columns; i++) {
     for (let j = 0; j < rows; j++) {
-      kit.box(material, [w - GAP, h - GAP, 0.02], [x0 + w * (i + 0.5), y0 + h * (j + 0.5), z]);
+      kit.box(material, [w - gap, h - gap, 0.02], [x0 + w * (i + 0.5), y0 + h * (j + 0.5), z]);
     }
   }
 }
@@ -47,7 +47,9 @@ function kitchenCounter(kit: Kit) {
   kit.rod("brass", 0.011, 0.2, [tall - 0.65, 1.215, -0.13], { rot: [Math.PI / 2, 0, 0] });
   // Wall units with a light strip tucked under their back edge
   kit.box("lacquer", [run, 0.8, 0.32], [mid, 1.86, back + 0.16]);
-  fronts(kit, "oakPanel", left, tall, 1.46, 2.26, back + 0.33, 4);
+  // Dark board behind the doors, so the 3 mm between them reads as a crisp shadow.
+  kit.box("slatBacking", [run, 0.8, 0.008], [mid, 1.86, back + 0.324]);
+  fronts(kit, "oakPanel", left, tall, 1.46, 2.26, back + 0.34, 4, 1, 0.003);
   kit.box("ledWarm", [run - 0.1, 0.012, 0.02], [mid, 1.452, back + 0.24]);
   kit.card("warmWash", run, 0.55, [mid, 1.18, back + 0.018], [0, 0, Math.PI]);
   // Tall bank: oven tower and integrated fridge
@@ -56,8 +58,11 @@ function kitchenCounter(kit: Kit) {
   fronts(kit, "lacquer", tall, tall + 0.6, 0.1, 0.72, 0.27, 1);
   kit.box("blackGlass", [0.594, 0.585, 0.024], [tall + 0.3, 1.02, 0.27]);
   kit.box("blackGlass", [0.594, 0.375, 0.024], [tall + 0.3, 1.51, 0.27]);
-  for (const y of [1.25, 1.65]) kit.box("brass", [0.46, 0.014, 0.02], [tall + 0.3, y, 0.305]);
-  fronts(kit, "lacquer", tall, tall + 0.6, 1.7, 2.26, 0.27, 1);
+  // Slim metal frame round the pair of ovens
+  for (const y of [0.722, 1.3175, 1.7]) kit.box("steel", [0.6, 0.01, 0.03], [tall + 0.3, y, 0.272]);
+  for (const x of [0.005, 0.595]) kit.box("steel", [0.01, 0.988, 0.03], [tall + x, 1.211, 0.272]);
+  for (const y of [1.25, 1.65]) kit.box("steel", [0.46, 0.014, 0.02], [tall + 0.3, y, 0.305]);
+  fronts(kit, "lacquer", tall, tall + 0.6, 1.708, 2.26, 0.27, 1);
   fronts(kit, "lacquer", tall + 0.62, right, 0.1, 2.26, 0.27, 1, 2);
   // Things left out
   kit.rod("ceramic", 0.05, 0.14, [left + 1.35, 0.97, -0.18], { top: 0.06 });
@@ -226,6 +231,11 @@ function rug(kit: Kit) {
   kit.box("rug", [3.61, 0.015, 2.71], [0, 0.0085, 0]);
 }
 
+function diningRug(kit: Kit) {
+  kit.box("rugEdge", [3.2, 0.013, 2.5], [0, 0.0075, 0]);
+  kit.box("rug", [3.1, 0.015, 2.4], [0, 0.0085, 0]);
+}
+
 /** Sculpted furniture drawn from CC0 models instead of parts. */
 export const MODELS: Record<string, { id: string; turn?: number }> = {
   "coffee-table": { id: "coffee_table_round_01" },
@@ -238,6 +248,7 @@ export const MODELS: Record<string, { id: string; turn?: number }> = {
 const CATALOG: Record<string, (kit: Kit, item: FurnitureItem) => void> = {
   sofa,
   rug,
+  "dining-rug": diningRug,
   "floor-lamp": floorLamp,
   "kitchen-counter": kitchenCounter,
   "kitchen-island": kitchenIsland,

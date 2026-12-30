@@ -6,13 +6,14 @@ import { useMemo, useRef } from "react";
 import { Object3D, type PointLight, type SpotLight } from "three";
 import type { LightingPreset } from "@/lib/geometry/sunPosition";
 import { polygonArea } from "@/lib/geometry/polygon";
+import { largestBox } from "@/lib/interior/ceiling";
 import { useViewerStore } from "@/store/useViewerStore";
 import type { FloorPlanTemplate, RoomDefinition, Vec3 } from "@/types/project";
 import { interior } from "../interior";
-import { UnderCabinetLight } from "../lighting/RoomLights";
+import { CeilingPanel, UnderCabinetLight } from "../lighting/RoomLights";
 
 /** Always this many, so every home shares one set of compiled materials. */
-const LAMPS = 6;
+const LAMPS = 5;
 const SPOTS = 2;
 const LAMP: Record<LightingPreset, number> = { DAY: 1, GOLDEN_HOUR: 3.2, NIGHT: 5.5 };
 const SPOT: Record<LightingPreset, number> = { DAY: 3, GOLDEN_HOUR: 9, NIGHT: 14 };
@@ -24,16 +25,18 @@ const SHADOW_FRAMES = 4;
 const over = (room: RoomDefinition, y: number): Vec3 => [room.hotspotPosition[0], y, room.hotspotPosition[2]];
 
 /**
- * One warm lamp in each main room, with shadows so its light stops at the walls, and a downlight
+ * A wide soft light over the kitchen and dining area, one warm lamp in each other main room, with shadows so its light stops at the walls, and a downlight
  * in bathrooms, whose cone is narrow enough not to need them.
  */
 export function RoomLamps({ plan, furnished }: { plan: FloorPlanTemplate; furnished: boolean }) {
-  const { main, baths } = useMemo(() => {
+  const { main, baths, kitchen } = useMemo(() => {
     const indoor = plan.rooms.filter((r) => r.roomType !== "BALCONY");
+    const kitchen = indoor.find((r) => r.roomType === "KITCHEN");
     const area = (r: RoomDefinition) => polygonArea(r.polygon);
     return {
-      main: indoor.filter((r) => r.roomType !== "BATHROOM").sort((a, b) => area(b) - area(a)).slice(0, LAMPS),
+      main: indoor.filter((r) => r.roomType !== "BATHROOM" && r !== kitchen).sort((a, b) => area(b) - area(a)).slice(0, LAMPS),
       baths: indoor.filter((r) => r.roomType === "BATHROOM").slice(0, SPOTS),
+      kitchen: kitchen && largestBox(kitchen.polygon),
     };
   }, [plan]);
   const lamps = useRef<(PointLight | null)[]>([]);
@@ -107,6 +110,10 @@ export function RoomLamps({ plan, furnished }: { plan: FloorPlanTemplate; furnis
           </group>
         );
       })}
+      <CeilingPanel
+        size={kitchen ? [(kitchen[2] - kitchen[0]) * 0.6, (kitchen[3] - kitchen[1]) * 0.5] : [1, 1]}
+        at={kitchen ? [(kitchen[0] + kitchen[2]) / 2, 2.62, (kitchen[1] + kitchen[3]) / 2] : [0, -50, 0]}
+      />
       <UnderCabinetLight length={2.7} at={strip} turn={turn} />
     </group>
   );

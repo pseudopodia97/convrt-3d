@@ -38,6 +38,12 @@ body {
   background: rgb(18 16 14 / 0.58);
   border: 1px solid var(--color-line);
   backdrop-filter: blur(24px) saturate(1.2);
+
+  /* Blurring a moving view costs a fifth of the frame rate, so walking through rooms goes without. */
+  [data-walking] & {
+    background: rgb(18 16 14 / 0.74);
+    backdrop-filter: none;
+  }
 }
 
 /** The one primary action on screen. */

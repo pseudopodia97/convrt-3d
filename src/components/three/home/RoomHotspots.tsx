@@ -7,23 +7,21 @@ import type { FloorPlanTemplate } from "@/types/project";
 import { usePbrMaterials } from "@/lib/materials/pbrPresets";
 import { Box } from "../millwork/primitives";
 
-/** Room names floating over the cutaway. Choosing one moves the camera to that room. */
+/** Room names floating over the cutaway. Choosing one steps into that room. */
 export function RoomHotspots({ plan }: { plan: FloorPlanTemplate }) {
-  const active = useViewerStore((s) => s.activeRoomId);
   const sizes = useViewerStore((s) => s.showDimensions);
-  const { setActiveRoom } = useViewerStore.getState();
+  const { setHomeView } = useViewerStore.getState();
   return plan.rooms.map((room) => (
     <Html key={room.id} position={room.hotspotPosition} center zIndexRange={[5, 1]}>
       <button
         type="button"
-        aria-pressed={active === room.id}
-        aria-label={room.name}
-        onClick={() => setActiveRoom(active === room.id ? null : room.id)}
-        className="group flex items-center gap-2 rounded-full border border-line bg-ink/70 p-1.5 text-xs whitespace-nowrap text-ivory transition-colors hover:border-gold/70 aria-pressed:border-gold sm:px-3"
+        aria-label={`Step into the ${room.name}`}
+        onClick={() => setHomeView("WALK", room.id)}
+        className="group flex items-center gap-2 rounded-full border border-line bg-ink/70 p-1.5 text-xs whitespace-nowrap text-ivory transition-colors hover:border-gold/70 sm:px-3"
       >
         <span aria-hidden className="size-2 rounded-full bg-gold" />
-        <span className={active === room.id || sizes ? "" : "max-sm:hidden"}>
-          <span className={active === room.id ? "" : "max-sm:hidden"}>{room.name}</span>
+        <span className={sizes ? "" : "max-sm:hidden"}>
+          <span className="max-sm:hidden">{room.name}</span>
           {sizes && <span className="block text-stone tabular-nums">{roomSize(room.polygon).label}</span>}
         </span>
       </button>

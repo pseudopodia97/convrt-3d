@@ -37,7 +37,7 @@ export default function SceneCanvas({
 
   return (
     <Canvas
-      dpr={[1, maxDpr]}
+      dpr={Math.min(maxDpr, window.devicePixelRatio)}
       shadows="percentage"
       // SMAA handles edges, and PostFX handles tone mapping.
       gl={{ antialias: false, powerPreference: "high-performance", stencil: false }}
