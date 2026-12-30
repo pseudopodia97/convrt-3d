@@ -6,6 +6,7 @@ import { LightingControls } from "@/components/hud/LightingControls";
 import { TowerStage } from "@/components/three/tower/TowerStage";
 import type { TowerProject } from "@/lib/geometry/towerLayout";
 import { resizeUnits, settingsSchema, type Settings } from "@/lib/studio/settings";
+import { floorHeightFor } from "@/lib/studio/plan";
 import { plotWarning } from "@/lib/studio/plot";
 import { useViewerStore } from "@/store/useViewerStore";
 import type { FacadeStyle } from "@/types/project";
@@ -194,7 +195,7 @@ export function SiteEditor({ projectId, saved }: { projectId: string; saved: Tow
             {text("towerFloors", "Floors", 1)}
             {text("floorHeightM", "Floor height (m)", 0.1)}
           </div>
-          <p className="mt-2 text-xs">Floors need at least 3.3 m to fit 2.7 m rooms and the slab.</p>
+          <p className="mt-2 text-xs">Your floor plans need floors of at least {floorHeightFor(saved.plans)} m, to fit the rooms and the slab.</p>
           {lost.length > 0 && (
             <p role="status" className="mt-3 text-gold">
               Removes {lost.length} homes{lostSold > 0 && `, ${lostSold} of them sold or on hold`}.

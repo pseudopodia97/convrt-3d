@@ -27,7 +27,9 @@ async function ProjectViewer({ params }: Pick<PageProps<"/p/[slug]">, "params">)
   const project = await getProjectBySlug(slug);
   if (!project) notFound();
 
-  const tower = toTowerProject(project);
+  // Plans that no home uses may be unfinished drafts, so they stay in the studio.
+  const used = new Set(project.units.map((u) => u.templateId));
+  const tower = toTowerProject({ ...project, floorPlanTemplates: project.floorPlanTemplates.filter((t) => used.has(t.id)) });
   return (
     <>
       <TowerStage project={tower} />

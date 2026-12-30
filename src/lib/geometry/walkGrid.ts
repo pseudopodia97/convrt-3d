@@ -12,7 +12,7 @@ const HUG = 1.5;
 const BLOCKED = 40;
 
 /** Footprints in meters, facing +Z: x from, x to, z from, z to. Types not listed can be walked over. */
-const FOOTPRINT: Record<string, [number, number, number, number]> = {
+export const FOOTPRINT: Record<string, [number, number, number, number]> = {
   sofa: [-1.35, 1.35, -0.5, 0.5],
   armchair: [-0.5, 0.5, -0.66, 0.53],
   "coffee-table": [-0.65, 0.65, -0.65, 0.65],

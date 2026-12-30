@@ -59,7 +59,7 @@ export function onWall(w: Wall, along: number, left = 0): Vec2 {
   return [w.start[0] + dx * along + dy * left, w.start[1] + dy * along - dx * left];
 }
 
-export const isIndoors = (plan: FloorPlanTemplate, p: Vec2) =>
+export const isIndoors = (plan: Pick<FloorPlanTemplate, "rooms">, p: Vec2) =>
   plan.rooms.some((r) => r.roomType !== "BALCONY" && pointInPolygon(p, r.polygon));
 
 const FULL_SILL = 0.08;
@@ -115,7 +115,7 @@ export function passage(o: Opening): [from: number, to: number] {
  * How far a door's leaf stands open, in radians about its hinge at the opening's start: positive
  * swings to the wall's left. Leaves open into the room, not the hall. The front door stays shut.
  */
-export function doorSwing(plan: FloorPlanTemplate, wall: Wall, o: Opening): number {
+export function doorSwing(plan: Pick<FloorPlanTemplate, "rooms">, wall: Wall, o: Opening): number {
   const roomOn = (left: number) => {
     const p = onWall(wall, o.offset + o.width / 2, left);
     return plan.rooms.find((r) => r.roomType !== "BALCONY" && pointInPolygon(p, r.polygon));

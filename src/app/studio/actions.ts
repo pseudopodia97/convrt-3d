@@ -4,10 +4,11 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import type { Prisma } from "@/generated/prisma/client";
 import { db } from "@/lib/db";
-import { siteSchema, unitSchema } from "@/lib/schema/project";
+import { siteSchema, templateSchema, unitSchema } from "@/lib/schema/project";
 import { FLAGSHIP_ORG, flagshipProject } from "@/lib/seed/flagshipProject";
 import { requireStudio } from "@/lib/studio/access";
 import { inventorySchema, MAX_HOMES_PER_FLOOR } from "@/lib/studio/inventory";
+import { areaSqFt, BLANK_PLAN, floorHeightFor, IMAGE_PATH, planSchema, unfinished, type PlanDraft } from "@/lib/studio/plan";
 import { freeSlug, newProjectSchema, resizeUnits, settingsSchema, type NewProject, type Settings } from "@/lib/studio/settings";
 import type { UnitInstance } from "@/types/project";
 
@@ -16,7 +17,21 @@ type Tx = Prisma.TransactionClient;
 
 const idSchema = z.string().min(1);
 const GONE = { error: "This project no longer exists. Reload the page." };
+const PLAN_GONE = { error: "This floor plan no longer exists. Go back to the list of plans." };
+const MAX_PLANS = 30;
 const json = (value: unknown) => value as Prisma.InputJsonValue;
+const drawn = templateSchema.pick({ walls: true, rooms: true });
+
+/** Drops drawings that no plan uses. A day's grace keeps those just uploaded and not saved yet. */
+async function pruneImages(tx: Tx) {
+  const rows = await tx.floorPlanTemplate.findMany({ where: { sourceImageUrl: { not: null } }, select: { sourceImageUrl: true } });
+  await tx.planImage.deleteMany({
+    where: {
+      id: { notIn: rows.map((r) => r.sourceImageUrl!.replace(IMAGE_PATH, "")) },
+      createdAt: { lt: new Date(Date.now() - 24 * 60 * 60_000) },
+    },
+  });
+}
 
 async function slugFor(tx: Tx, name: string) {
   const rows = await tx.project.findMany({ select: { slug: true } });
@@ -117,11 +132,12 @@ export async function duplicateProject(projectId: string): Promise<Result> {
 export async function deleteProject(projectId: string): Promise<Result> {
   requireStudio();
   const id = idSchema.parse(projectId);
-  await db.$transaction([
+  await db.$transaction(async (tx) => {
     // Units go first: they hold a restricting reference to their floor plan.
-    db.unit.deleteMany({ where: { projectId: id } }),
-    db.project.deleteMany({ where: { id } }),
-  ]);
+    await tx.unit.deleteMany({ where: { projectId: id } });
+    await tx.project.deleteMany({ where: { id } });
+    await pruneImages(tx);
+  });
   revalidatePath("/", "layout");
   return undefined;
 }
@@ -134,9 +150,11 @@ export async function saveSettings(projectId: string, input: Settings): Promise<
   if (!parsed.success) return { error: parsed.error.issues[0].message };
   const { name, location, site } = parsed.data;
 
-  const saved = await db.$transaction(async (tx) => {
-    const row = await tx.project.findUnique({ where: { id }, include: { units: true } });
-    if (!row) return false;
+  const error = await db.$transaction(async (tx) => {
+    const row = await tx.project.findUnique({ where: { id }, include: { units: true, templates: { select: { walls: true, rooms: true } } } });
+    if (!row) return GONE.error;
+    const lowest = floorHeightFor(row.templates.map((t) => drawn.parse(t)));
+    if (site.floorHeightM < lowest) return `The rooms in this project need a floor height of at least ${lowest} m`;
     const before = siteSchema.parse(row.site);
     const units: UnitInstance[] = row.units.map((u) => unitSchema.parse(u));
     const added = resizeUnits(units, before.towerFloors, site.towerFloors).slice(units.length);
@@ -147,9 +165,9 @@ export async function saveSettings(projectId: string, input: Settings): Promise<
       // Keeps settings this form doesn't show, such as a custom tower model.
       data: { name, location: json(location), site: json({ ...before, ...site }) },
     });
-    return true;
+    return null;
   });
-  if (!saved) return GONE;
+  if (error) return { error };
   revalidatePath("/", "layout");
 }
 
@@ -162,7 +180,7 @@ export async function saveInventory(projectId: string, input: UnitInstance[]): P
   const units = parsed.data;
 
   const error = await db.$transaction(async (tx) => {
-    const row = await tx.project.findUnique({ where: { id }, select: { site: true, templates: { select: { id: true } } } });
+    const row = await tx.project.findUnique({ where: { id }, select: { site: true, templates: true } });
     if (!row) return GONE.error;
     const plans = new Set(row.templates.map((t) => t.id));
     const { towerFloors } = siteSchema.parse(row.site);
@@ -170,11 +188,89 @@ export async function saveInventory(projectId: string, input: UnitInstance[]): P
     if (units.some((u) => u.floor > towerFloors || !plans.has(u.templateId))) {
       return "The tower has changed since you opened this page. Reload it, then make your changes again.";
     }
+    const used = new Set(units.map((u) => u.templateId));
+    const blocked = row.templates.find((t) => used.has(t.id) && unfinished(drawn.parse(t)));
+    if (blocked) return `${blocked.name} isn't finished, so homes can't use it yet`;
     const perFloor = new Map<number, number>();
     for (const u of units) perFloor.set(u.floor, (perFloor.get(u.floor) ?? 0) + 1);
     if (Math.max(...perFloor.values()) > MAX_HOMES_PER_FLOOR) return `A floor can have up to ${MAX_HOMES_PER_FLOOR} homes`;
     await tx.unit.deleteMany({ where: { projectId: id } });
     await tx.unit.createMany({ data: units.map((u) => ({ ...u, projectId: id })) });
+    return null;
+  });
+  if (error) return { error };
+  revalidatePath("/", "layout");
+}
+
+/** Adds an empty floor plan, or a copy of another one in the project. */
+export async function createPlan(projectId: string, copyOf?: string): Promise<{ error: string } | { id: string }> {
+  requireStudio();
+  const id = idSchema.parse(projectId);
+  const from = idSchema.optional().parse(copyOf);
+  const result = await db.$transaction(async (tx) => {
+    const project = await tx.project.findUnique({ where: { id }, include: { templates: true } });
+    if (!project) return GONE;
+    if (project.templates.length >= MAX_PLANS) return { error: `A project can have up to ${MAX_PLANS} floor plans` };
+    const source = project.templates.find((t) => t.id === from);
+    if (from && !source) return PLAN_GONE;
+    const plan = source ? { ...source, id: undefined, name: `${source.name} copy`.slice(0, 60) } : { ...BLANK_PLAN, areaSqFt: 0 };
+    return tx.floorPlanTemplate.create({
+      data: {
+        ...plan,
+        projectId: id,
+        sortOrder: Math.max(-1, ...project.templates.map((t) => t.sortOrder)) + 1,
+        walls: json(plan.walls),
+        openings: json(plan.openings),
+        rooms: json(plan.rooms),
+        furniture: json(plan.furniture),
+      },
+      select: { id: true },
+    });
+  });
+  if ("id" in result) revalidatePath("/", "layout");
+  return result;
+}
+
+/** Saves a drawn floor plan. Homes that use it change with it. */
+export async function savePlan(planId: string, input: PlanDraft): Promise<Result> {
+  requireStudio();
+  const id = idSchema.parse(planId);
+  const parsed = planSchema.safeParse(input);
+  if (!parsed.success) return { error: parsed.error.issues[0].message };
+  const { walls, openings, rooms, furniture, sourceImageUrl = null, ...plan } = parsed.data;
+
+  const error = await db.$transaction(async (tx) => {
+    const row = await tx.floorPlanTemplate.findUnique({
+      where: { id },
+      select: { project: { select: { site: true } }, _count: { select: { units: true } } },
+    });
+    if (!row) return PLAN_GONE.error;
+    const missing = unfinished(parsed.data);
+    if (missing && row._count.units) return `Homes use this plan, so it must stay complete. ${missing}.`;
+    const { floorHeightM } = siteSchema.parse(row.project.site);
+    const lowest = floorHeightFor([parsed.data]);
+    if (floorHeightM < lowest) {
+      return `Rooms this high need floors of at least ${lowest} m, and this tower's are ${floorHeightM} m. Change that under Site and tower first.`;
+    }
+    await tx.floorPlanTemplate.update({
+      where: { id },
+      data: { ...plan, sourceImageUrl, areaSqFt: areaSqFt(rooms), walls: json(walls), openings: json(openings), rooms: json(rooms), furniture: json(furniture) },
+    });
+    await pruneImages(tx);
+    return null;
+  });
+  if (error) return { error };
+  revalidatePath("/", "layout");
+}
+
+export async function deletePlan(planId: string): Promise<Result> {
+  requireStudio();
+  const id = idSchema.parse(planId);
+  const error = await db.$transaction(async (tx) => {
+    const homes = await tx.unit.count({ where: { templateId: id } });
+    if (homes) return `${homes} ${homes === 1 ? "home uses" : "homes use"} this plan. Give them another one under Inventory first.`;
+    await tx.floorPlanTemplate.deleteMany({ where: { id } });
+    await pruneImages(tx);
     return null;
   });
   if (error) return { error };

@@ -53,6 +53,15 @@ model FloorPlanTemplate {
   @@index([projectId])
 }
 
+/// Uploaded floor plan drawings, traced over in the studio. Never sent to the public viewer.
+model PlanImage {
+  /// SHA-256 of the data, so the same drawing is stored once however many plans use it.
+  id        String   @id
+  mime      String
+  data      Bytes
+  createdAt DateTime @default(now())
+}
+
 model Unit {
   id         String            @id @default(cuid())
   projectId  String

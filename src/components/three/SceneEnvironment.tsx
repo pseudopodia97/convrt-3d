@@ -149,7 +149,7 @@ export function SceneEnvironment({ shadowRadius = 12, shadowCenterY = 0 }: Scene
   const target = useMemo(() => new Object3D(), []);
   const wanted = useRef<LoadedHdri | null>(null);
   const shown = useRef<LoadedHdri | null>(null);
-  const live = useRef({ hour: useViewerStore.getState().sunHour, fade: 0, inside: false, roof: 1, sky: 1, frame: 0, shadowHour: -1, refreshes: 0, scene: "" });
+  const live = useRef({ hour: useViewerStore.getState().sunHour, fade: 0, inside: false, radius: 0, roof: 1, sky: 1, frame: 0, shadowHour: -1, refreshes: 0, scene: "" });
 
   const onReady = useMemo(() => (h: LoadedHdri) => void (wanted.current = h), []);
 
@@ -179,8 +179,9 @@ export function SceneEnvironment({ shadowRadius = 12, shadowCenterY = 0 }: Scene
       const high = MathUtils.smoothstep(elevationDeg, 4, 35);
       // Shadows cover the whole tower, or closely fit the home that has been opened.
       const inside = interior.close;
-      if (inside !== l.inside) {
+      if (inside !== l.inside || (inside && l.radius !== interior.radius)) {
         l.inside = inside;
+        l.radius = interior.radius;
         const { shadow } = sun.current;
         const radius = inside ? interior.radius : shadowRadius;
         Object.assign(shadow.camera, { left: -radius, right: radius, top: radius, bottom: -radius, far: radius * 6 });
@@ -206,7 +207,7 @@ export function SceneEnvironment({ shadowRadius = 12, shadowCenterY = 0 }: Scene
       const moving = Math.abs(l.hour - l.shadowHour) > 0.002;
       // The tower scene settles; elsewhere objects may still be loading.
       const { showFurniture, selectedUnitId } = useViewerStore.getState();
-      const shows = `${selectedUnitId}${showFurniture}${inside}${interior.walk > 0.5}`;
+      const shows = `${selectedUnitId}${showFurniture}${inside}${interior.walk > 0.5}${interior.version}`;
       if (moving || shows !== l.scene) l.refreshes = 0;
       l.scene = shows;
       const due = l.frame % SHADOW_REFRESH_FRAMES === 0 && l.refreshes < SHADOW_REFRESHES;

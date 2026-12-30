@@ -93,7 +93,7 @@ export const templateSchema = z.object({
   id,
   name: z.string().min(1),
   bhkLabel: z.string().min(1),
-  areaSqFt: positive,
+  areaSqFt: z.number().min(0),
   sourceImageUrl: z.string().optional(),
   scalePixelsPerMeter: positive,
   walls: z.array(wallSchema),

@@ -18,4 +18,6 @@ export const interior = {
   centre: new Vector3(),
   /** Half-width of the area that needs shadows. */
   radius: 14,
+  /** Goes up when the home itself is changed, so its shadows are drawn again. */
+  version: 0,
 };

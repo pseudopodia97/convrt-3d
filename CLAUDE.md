@@ -78,6 +78,13 @@ Plan geometry is in meters. Plan `[x, y]` maps to world `[x, 0, y]`; Y is up. `O
 - `/studio` lists projects; `/studio/[projectId]` edits the site and tower, and `/inventory` under it edits homes. `EditorChrome` holds the shared tabs, save bar and unsaved-changes warning.
 - `lib/studio/inventory.ts` has the rules for floor ranges and prices. A home keeps its number for good, because visit requests refer to it.
 - Saving goes through the server actions in `app/studio/actions.ts`. Start every action and page with `requireStudio()`: a production build answers 404 unless `STUDIO_ENABLED=1`.
+- `/studio/[projectId]/plans` lists floor plans and `/plans/[planId]` edits one. `useStudioStore` holds the plan with undo: pass `edit` a step name to join a drag or typing into one step.
+- `lib/studio/planGeometry.ts` has the drawing rules (snapping, moving walls with what meets them, fitting doors) and `plan.ts` the limits and checks. `unfinished` blocks a plan from being used by homes; `advice` only warns.
+- `lib/studio/autoFurnish.ts` places furniture by `FOOTPRINT`, back to a wall, clear of doors and windows, and rejects anything that blocks a way through. Keep footprints accurate.
+- Rooms get their label and camera from `roomViews` whenever their outline changes. Plans with the entrance at the top (lowest y) and the balcony at the bottom fit the tower.
+- `FloorPlanCanvas2D` does its own hit testing with `hitTest`; Konva only draws. Traced images live in the `PlanImage` table, are served only by the studio, and are pruned a day after nothing uses them.
+- `HomePreview` shows one home without a tower. Raise `interior.version` when a home changes in place, or its sun shadows go stale.
+- Floors must be `floorHeightFor(plans)` high or more. Saving settings and plans both check it.
 - `lib/studio/settings.ts` holds the form's limits and the rules for adding and removing homes, shared by the live preview and the save.
 - `unit.facing` is the side of the building. Show it to people with `compassFacing`, which allows for the project's north.
 - Next.js keeps the previous page mounted but hidden, so close dialogs before navigating away, and reset drafts when saved data changes underneath them.

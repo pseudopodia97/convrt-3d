@@ -21,8 +21,8 @@ export const settingsSchema = z.object({
     plotWidthM: range("plot width", 10, 500),
     plotDepthM: range("plot depth", 10, 500),
     towerFloors: floorCount,
-    // 2.7 m rooms, their ceiling recess and a slab. Any less and the slab cuts into the ceiling.
-    floorHeightM: range("floor height", 3.3, 6),
+    // Saving also checks it against the height of the rooms, with floorHeightFor.
+    floorHeightM: range("floor height", 3.2, 6),
     facadeStyle: z.enum(["GLASS", "MODERN_CONCRETE", "TERRACE"]),
   }),
 });

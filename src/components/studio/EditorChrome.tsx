@@ -7,7 +7,7 @@ import { useEffect } from "react";
 export type SaveMessage = { error: boolean; text: string } | null;
 
 /** The way back, and the parts of a project that can be edited. */
-export function EditorHeader({ projectId, tab, dirty }: { projectId: string; tab: "site" | "inventory"; dirty: boolean }) {
+export function EditorHeader({ projectId, tab, dirty }: { projectId: string; tab: "site" | "plans" | "inventory"; dirty: boolean }) {
   useEffect(() => {
     if (!dirty) return;
     const warn = (e: BeforeUnloadEvent) => e.preventDefault();
@@ -19,6 +19,7 @@ export function EditorHeader({ projectId, tab, dirty }: { projectId: string; tab
   };
   const tabs = [
     { id: "site", label: "Site and tower", href: `/studio/${projectId}` },
+    { id: "plans", label: "Floor plans", href: `/studio/${projectId}/plans` },
     { id: "inventory", label: "Inventory", href: `/studio/${projectId}/inventory` },
   ];
   return (
@@ -27,7 +28,7 @@ export function EditorHeader({ projectId, tab, dirty }: { projectId: string; tab
         <ArrowLeft size={16} strokeWidth={1.5} aria-hidden />
         Projects
       </Link>
-      <nav aria-label="Project" className="mt-4 flex gap-6 border-b border-line">
+      <nav aria-label="Project" className="mt-4 flex gap-5 border-b whitespace-nowrap border-line">
         {tabs.map(({ id, label, href }) => (
           <Link
             key={id}

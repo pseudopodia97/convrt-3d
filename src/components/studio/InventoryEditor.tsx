@@ -21,6 +21,7 @@ import {
   type FloorGroup,
   type Slot,
 } from "@/lib/studio/inventory";
+import { unfinished } from "@/lib/studio/plan";
 import { plotWarning } from "@/lib/studio/plot";
 import { compassFacing, formatPrice } from "@/lib/units/filterUnits";
 import type { Facing, UnitInstance, UnitStatus } from "@/types/project";
@@ -57,6 +58,7 @@ export function InventoryEditor({ projectId, saved }: { projectId: string; saved
   const floors = saved.site.towerFloors;
   const north = saved.location.northAngleDeg;
   const plans = useMemo(() => new Map(saved.homes.map((h) => [h.id, h])), [saved.homes]);
+  const ready = useMemo(() => new Set(saved.plans.filter((p) => !unfinished(p)).map((p) => p.id)), [saved.plans]);
   const dirty = signature(units) !== signature(saved.units);
   const groups = floorGroups(units, floors);
   const picked = units.filter((u) => chosen.has(u.unitId));
@@ -122,6 +124,7 @@ export function InventoryEditor({ projectId, saved }: { projectId: string; saved
               initial={range}
               floors={floors}
               plans={saved.homes}
+              ready={ready}
               north={north}
               onCancel={() => setRange(null)}
               onApply={(group) => {
@@ -389,10 +392,12 @@ function Selection({ picked, describe, onStatus, onPrice, onPercent, onClear }: 
   );
 }
 
-function RangeForm({ initial, floors, plans, north, onApply, onCancel }: {
+function RangeForm({ initial, floors, plans, ready, north, onApply, onCancel }: {
   initial: FloorGroup;
   floors: number;
   plans: TowerProject["homes"];
+  /** Ids of the plans complete enough to give to homes. */
+  ready: Set<string>;
   north: number;
   onApply: (group: FloorGroup) => void;
   onCancel: () => void;
@@ -433,7 +438,11 @@ function RangeForm({ initial, floors, plans, north, onApply, onCancel }: {
               onChange={(e) => change(s.suffix, { templateId: e.target.value })}
               className="field mt-0! min-w-0 flex-1 text-sm!"
             >
-              {plans.map((p) => <option key={p.id} value={p.id}>{p.bhkLabel}, {p.name}</option>)}
+              {plans.map((p) => (
+                <option key={p.id} value={p.id} disabled={!ready.has(p.id)}>
+                  {p.bhkLabel}, {p.name}{!ready.has(p.id) && " (unfinished)"}
+                </option>
+              ))}
             </select>
             <select
               aria-label={`Side for ${s.suffix}`}
@@ -457,12 +466,12 @@ function RangeForm({ initial, floors, plans, north, onApply, onCancel }: {
       {slots.length === 0 && <p>No homes. These floors will look like the ones below them.</p>}
       <button
         type="button"
-        disabled={slots.length >= MAX_HOMES_PER_FLOOR || plans.length === 0}
+        disabled={slots.length >= MAX_HOMES_PER_FLOOR || ready.size === 0}
         onClick={() => {
           const count = (f: Facing) => slots.filter((s) => s.facing === f).length;
           const facing = FACINGS.reduce((best, f) => (count(f) < count(best) ? f : best));
           const suffix = nextSuffix(slots);
-          setSlots([...slots, { suffix, templateId: plans[0].id, facing }].sort((a, b) => a.suffix.localeCompare(b.suffix, "en", { numeric: true })));
+          setSlots([...slots, { suffix, templateId: plans.find((p) => ready.has(p.id))!.id, facing }].sort((a, b) => a.suffix.localeCompare(b.suffix, "en", { numeric: true })));
         }}
         className={`${small} mt-4 inline-flex items-center gap-2`}
       >

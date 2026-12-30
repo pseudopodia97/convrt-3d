@@ -17,7 +17,7 @@ export function TowerHud({ project }: { project: TowerProject }) {
   const walking = useViewerStore((s) => s.selectedUnitId !== null && s.homeView === "WALK");
   const { units, homes, location } = project;
   const available = units.filter((u) => u.status === "AVAILABLE").length;
-  const sizes = [...new Set(homes.map((h) => h.bhkLabel))].sort().join(" and ");
+  const sizes = new Intl.ListFormat("en-GB").format([...new Set(homes.map((h) => h.bhkLabel))].sort());
   return (
     <div data-walking={walking || undefined} className="pointer-events-none absolute inset-0 z-10 flex flex-col gap-3 p-3 sm:p-6 short:p-3">
       {walking && (
