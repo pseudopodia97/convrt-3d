@@ -87,6 +87,9 @@ Plan geometry is in meters. Plan `[x, y]` maps to world `[x, 0, y]`; Y is up. `O
 - Floors must be `floorHeightFor(plans)` high or more. Saving settings and plans both check it.
 - `lib/studio/settings.ts` holds the form's limits and the rules for adding and removing homes, shared by the live preview and the save.
 - `unit.facing` is the side of the building. Show it to people with `compassFacing`, which allows for the project's north.
+- `Project.publishedAt` is null for a draft. Public pages read projects through `getPublicProject`, which hides drafts (unless the studio is open) and plans no home uses. Bookings are refused for drafts.
+- `/studio/[projectId]/publish` publishes, gives the link and embed code, and has `RoomThumbnails` photograph one home of each plan. Pictures are stored on the plan's rooms as small JPEGs. `savePlan` drops them when the plan looks different.
+- `/embed/[slug]` is the only page other websites may frame (`next.config.ts`). `EmbedGuard` leaves scrolling to the host page until the visitor clicks.
 - Next.js keeps the previous page mounted but hidden, so close dialogs before navigating away, and reset drafts when saved data changes underneath them.
 
 ## Visual direction
@@ -110,5 +113,7 @@ Bright, airy luxury interiors with real contrast: fixtures and the sun light the
 `cacheComponents` is on: database reads call `connection()` first and sit inside `<Suspense>`.
 
 There is no login. `/studio` and write APIs must not be deployed publicly, and leads have no public read endpoint. `POST /api/leads` is the only public write. It allows 10 requests per address in 10 minutes, counted per process.
+
+Set `SITE_URL` to the public address, for example `https://homes.example`, so links and embed codes use it. Without it they use the address in the browser.
 
 Set `LEAD_WEBHOOK_URL` to pass each new lead on, for example to a CRM. It carries buyers' personal details, so use an `https:` address you trust. Without it nothing is sent.

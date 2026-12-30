@@ -4,7 +4,9 @@ import { Plus } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState, useTransition, type FormEvent, type ReactNode, type RefObject } from "react";
+import { embedCode } from "@/lib/studio/share";
 import { createProject, deleteProject, duplicateProject } from "@/app/studio/actions";
+import { CopyButton } from "./CopyButton";
 
 interface ProjectRow {
   id: string;
@@ -14,13 +16,14 @@ interface ProjectRow {
   floors: number;
   homes: number;
   leads: number;
+  isLive: boolean;
 }
 
 const FAILED = "That didn't work. Check that the server is running, then try again.";
 const count = (n: number, one: string) => `${n} ${n === 1 ? one : `${one}s`}`;
 const action = "rounded-full border border-line px-4 py-2 text-sm transition-colors hover:border-gold/60 disabled:opacity-50";
 
-export function ProjectList({ projects }: { projects: ProjectRow[] }) {
+export function ProjectList({ projects, origin }: { projects: ProjectRow[]; origin: string }) {
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [doomed, setDoomed] = useState<ProjectRow | null>(null);
@@ -54,12 +57,17 @@ export function ProjectList({ projects }: { projects: ProjectRow[] }) {
               <div className="min-w-0">
                 <h2 className="font-display text-2xl wrap-anywhere">{p.name}</h2>
                 <p className="mt-1 text-sm text-stone">
-                  {p.city}, {count(p.floors, "floor")}, {count(p.homes, "home")}
+                  {p.isLive ? "Published" : <span className="text-gold">Draft</span>}. {p.city}, {count(p.floors, "floor")}, {count(p.homes, "home")}
                 </p>
               </div>
               <div className="flex flex-wrap gap-2">
                 <Link href={`/studio/${p.id}`} aria-label={`Edit ${p.name}`} className={action}>Edit</Link>
                 <Link href={`/p/${p.slug}`} aria-label={`Open the viewer for ${p.name}`} className={action}>Open viewer</Link>
+                {p.isLive ? (
+                  <CopyButton text={embedCode(origin, p.slug, p.name)} label="Copy embed code" describe={`Copy embed code for ${p.name}`} className={action} />
+                ) : (
+                  <Link href={`/studio/${p.id}/publish`} aria-label={`Publish ${p.name}`} className={action}>Publish</Link>
+                )}
                 <button
                   type="button"
                   disabled={pending}

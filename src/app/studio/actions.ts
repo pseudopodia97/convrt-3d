@@ -4,11 +4,11 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import type { Prisma } from "@/generated/prisma/client";
 import { db } from "@/lib/db";
-import { siteSchema, templateSchema, unitSchema } from "@/lib/schema/project";
+import { roomPicture, siteSchema, templateSchema, unitSchema } from "@/lib/schema/project";
 import { FLAGSHIP_ORG, flagshipProject } from "@/lib/seed/flagshipProject";
 import { requireStudio } from "@/lib/studio/access";
 import { inventorySchema, MAX_HOMES_PER_FLOOR } from "@/lib/studio/inventory";
-import { areaSqFt, BLANK_PLAN, floorHeightFor, IMAGE_PATH, planSchema, unfinished, type PlanDraft } from "@/lib/studio/plan";
+import { areaSqFt, BLANK_PLAN, floorHeightFor, IMAGE_PATH, planSchema, unfinished, withoutPictures, type PlanDraft } from "@/lib/studio/plan";
 import { freeSlug, newProjectSchema, resizeUnits, settingsSchema, type NewProject, type Settings } from "@/lib/studio/settings";
 import type { UnitInstance } from "@/types/project";
 
@@ -21,6 +21,7 @@ const PLAN_GONE = { error: "This floor plan no longer exists. Go back to the lis
 const MAX_PLANS = 30;
 const json = (value: unknown) => value as Prisma.InputJsonValue;
 const drawn = templateSchema.pick({ walls: true, rooms: true });
+const lookSchema = templateSchema.pick({ walls: true, openings: true, rooms: true, furniture: true });
 
 /** Drops drawings that no plan uses. A day's grace keeps those just uploaded and not saved yet. */
 async function pruneImages(tx: Tx) {
@@ -237,12 +238,12 @@ export async function savePlan(planId: string, input: PlanDraft): Promise<Result
   const id = idSchema.parse(planId);
   const parsed = planSchema.safeParse(input);
   if (!parsed.success) return { error: parsed.error.issues[0].message };
-  const { walls, openings, rooms, furniture, sourceImageUrl = null, ...plan } = parsed.data;
+  const { walls, openings, furniture, sourceImageUrl = null, ...plan } = parsed.data;
 
   const error = await db.$transaction(async (tx) => {
     const row = await tx.floorPlanTemplate.findUnique({
       where: { id },
-      select: { project: { select: { site: true } }, _count: { select: { units: true } } },
+      select: { walls: true, openings: true, rooms: true, furniture: true, project: { select: { site: true } }, _count: { select: { units: true } } },
     });
     if (!row) return PLAN_GONE.error;
     const missing = unfinished(parsed.data);
@@ -252,6 +253,11 @@ export async function savePlan(planId: string, input: PlanDraft): Promise<Result
     if (floorHeightM < lowest) {
       return `Rooms this high need floors of at least ${lowest} m, and this tower's are ${floorHeightM} m. Change that under Site and tower first.`;
     }
+    // Room pictures last only as long as the rooms look the same.
+    const before = lookSchema.parse(row);
+    const look = (p: typeof before) => JSON.stringify(lookSchema.parse({ ...p, rooms: withoutPictures(p.rooms) }));
+    const unchanged = look(before) === look(parsed.data);
+    const rooms = withoutPictures(parsed.data.rooms).map((r, i) => (unchanged ? { ...r, thumbnailDataUrl: before.rooms[i].thumbnailDataUrl } : r));
     await tx.floorPlanTemplate.update({
       where: { id },
       data: { ...plan, sourceImageUrl, areaSqFt: areaSqFt(rooms), walls: json(walls), openings: json(openings), rooms: json(rooms), furniture: json(furniture) },
@@ -274,5 +280,38 @@ export async function deletePlan(planId: string): Promise<Result> {
     return null;
   });
   if (error) return { error };
+  revalidatePath("/", "layout");
+}
+
+/** Puts a project online, or takes it off again. Later edits to a published project show at once. */
+export async function setPublished(projectId: string, publish: boolean): Promise<Result> {
+  requireStudio();
+  const id = idSchema.parse(projectId);
+  const on = z.boolean().parse(publish);
+  const error = await db.$transaction(async (tx) => {
+    const row = await tx.project.findUnique({ where: { id }, select: { _count: { select: { units: true } } } });
+    if (!row) return GONE.error;
+    if (on && !row._count.units) return "Add homes under Inventory before publishing";
+    await tx.project.update({ where: { id }, data: { publishedAt: on ? new Date() : null } });
+    return null;
+  });
+  if (error) return { error };
+  revalidatePath("/", "layout");
+}
+
+/** Keeps a picture of each room of a plan, by room id. */
+export async function savePictures(planId: string, input: Record<string, string>): Promise<Result> {
+  requireStudio();
+  const id = idSchema.parse(planId);
+  const pictures = z.record(z.string(), roomPicture).safeParse(input);
+  if (!pictures.success) return { error: "The room pictures couldn't be saved" };
+  const saved = await db.$transaction(async (tx) => {
+    const row = await tx.floorPlanTemplate.findUnique({ where: { id }, select: { walls: true, rooms: true } });
+    if (!row) return false;
+    const rooms = drawn.parse(row).rooms.map((r) => ({ ...r, thumbnailDataUrl: pictures.data[r.id] ?? r.thumbnailDataUrl }));
+    await tx.floorPlanTemplate.update({ where: { id }, data: { rooms: json(rooms) } });
+    return true;
+  });
+  if (!saved) return PLAN_GONE;
   revalidatePath("/", "layout");
 }

@@ -7,7 +7,7 @@ import { useEffect } from "react";
 export type SaveMessage = { error: boolean; text: string } | null;
 
 /** The way back, and the parts of a project that can be edited. */
-export function EditorHeader({ projectId, tab, dirty }: { projectId: string; tab: "site" | "plans" | "inventory"; dirty: boolean }) {
+export function EditorHeader({ projectId, tab, dirty }: { projectId: string; tab: "site" | "plans" | "inventory" | "publish"; dirty: boolean }) {
   useEffect(() => {
     if (!dirty) return;
     const warn = (e: BeforeUnloadEvent) => e.preventDefault();
@@ -21,6 +21,7 @@ export function EditorHeader({ projectId, tab, dirty }: { projectId: string; tab
     { id: "site", label: "Site and tower", href: `/studio/${projectId}` },
     { id: "plans", label: "Floor plans", href: `/studio/${projectId}/plans` },
     { id: "inventory", label: "Inventory", href: `/studio/${projectId}/inventory` },
+    { id: "publish", label: "Publish", href: `/studio/${projectId}/publish` },
   ];
   return (
     <header className="px-6 pt-6 text-sm text-stone">
@@ -28,14 +29,14 @@ export function EditorHeader({ projectId, tab, dirty }: { projectId: string; tab
         <ArrowLeft size={16} strokeWidth={1.5} aria-hidden />
         Projects
       </Link>
-      <nav aria-label="Project" className="mt-4 flex gap-5 border-b whitespace-nowrap border-line">
+      <nav aria-label="Project" className="mt-4 flex gap-4 overflow-x-auto overflow-y-hidden border-b whitespace-nowrap border-line">
         {tabs.map(({ id, label, href }) => (
           <Link
             key={id}
             href={href}
             onNavigate={guard}
             aria-current={id === tab ? "page" : undefined}
-            className="-mb-px border-b border-transparent pb-3 transition-colors hover:text-ivory aria-[current]:border-gold aria-[current]:text-ivory"
+            className="border-b border-transparent pb-3 transition-colors hover:text-ivory aria-[current]:border-gold aria-[current]:text-ivory"
           >
             {label}
           </Link>

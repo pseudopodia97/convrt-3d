@@ -278,7 +278,7 @@ function Editor({ projectId, planId, homes, facade, location }: PlanEditorProps)
         )}
       </div>
 
-      <form noValidate onSubmit={submit} className="flex min-h-0 flex-1 flex-col border-line text-sm text-stone max-md:border-t md:w-88 md:flex-none md:border-r">
+      <form noValidate onSubmit={submit} className="flex min-h-0 flex-1 flex-col border-line text-sm text-stone max-md:border-t md:w-96 md:flex-none md:border-r">
         <EditorHeader projectId={projectId} tab="plans" dirty={dirty} />
         <div className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto p-6">
           <h1 className="sr-only">Edit floor plan</h1>

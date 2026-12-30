@@ -11,7 +11,7 @@ import { TopBar } from "./TopBar";
 import { TowerFilterBar } from "./TowerFilterBar";
 import { UnitInspector } from "./UnitInspector";
 
-export function TowerHud({ project }: { project: TowerProject }) {
+export function TowerHud({ project, embedded }: { project: TowerProject; embedded?: boolean }) {
   const floorOpen = useViewerStore((s) => s.selectedFloor !== null);
   const inHome = useViewerStore((s) => s.selectedUnitId !== null);
   const walking = useViewerStore((s) => s.selectedUnitId !== null && s.homeView === "WALK");
@@ -25,6 +25,7 @@ export function TowerHud({ project }: { project: TowerProject }) {
       )}
       <TopBar
         name={project.name}
+        embedded={embedded}
         detail={`${sizes} homes in ${location.city}. ${available} of ${units.length} available.`}
       />
       <div className="flex min-h-0 flex-1 flex-col justify-end sm:justify-start">

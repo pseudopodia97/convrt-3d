@@ -27,6 +27,8 @@ model Project {
   templates      FloorPlanTemplate[]
   units          Unit[]
   leads          BookingLead[]
+  /// Null for a draft, which only the studio can open.
+  publishedAt    DateTime?
   createdAt      DateTime            @default(now())
   updatedAt      DateTime            @updatedAt
 

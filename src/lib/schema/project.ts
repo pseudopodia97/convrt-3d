@@ -69,6 +69,9 @@ export const openingSchema = z.object({
   sillHeight: z.number().min(0),
 }) satisfies z.ZodType<Opening>;
 
+/** A small JPEG written into the page, so nothing else can be loaded through it. */
+export const roomPicture = z.string().max(60_000).regex(/^data:image\/jpeg;base64,[A-Za-z0-9+/]+=*$/);
+
 export const roomSchema = z.object({
   id,
   name: z.string().min(1),
@@ -78,7 +81,7 @@ export const roomSchema = z.object({
   hotspotPosition: vec3,
   cameraPose: z.object({ position: vec3, target: vec3 }),
   entryWaypoint: vec3.optional(),
-  thumbnailDataUrl: z.string().optional(),
+  thumbnailDataUrl: roomPicture.optional(),
 }) satisfies z.ZodType<RoomDefinition>;
 
 export const furnitureSchema = z.object({

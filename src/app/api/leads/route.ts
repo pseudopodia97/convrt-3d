@@ -27,7 +27,7 @@ export async function POST(request: Request) {
     );
   }
   const { slug, unitId, loan, ...details } = parsed.data;
-  const project = await db.project.findUnique({ where: { slug }, select: { id: true, name: true } });
+  const project = await db.project.findUnique({ where: { slug, publishedAt: { not: null } }, select: { id: true, name: true } });
   if (!project) return Response.json({ error: "This project is no longer listed" }, { status: 404 });
   const unit = unitId
     ? await db.unit.findFirst({ where: { projectId: project.id, unitId }, select: { floor: true, priceINR: true } })

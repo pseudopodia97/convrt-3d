@@ -3,7 +3,7 @@ import { SLIDING, wallLength } from "@/lib/geometry/homePlacement";
 import { polygonArea, pointInPolygon, SQFT_PER_SQM } from "@/lib/geometry/polygon";
 import { buildWalkGrid } from "@/lib/geometry/walkGrid";
 import { templateSchema, wallSchema } from "@/lib/schema/project";
-import type { FloorPlanTemplate, Vec2 } from "@/types/project";
+import type { FloorPlanTemplate, RoomDefinition, Vec2 } from "@/types/project";
 import { alongWall, isTangled, MIN_WALL } from "./planGeometry";
 
 /** Ceiling recess, slab and finishes above a room. Any less and the slab shows through. */
@@ -64,6 +64,9 @@ export const planSchema = templateSchema
   });
 export type PlanDraft = z.infer<typeof planSchema>;
 
+export const withoutPictures = (rooms: RoomDefinition[]) =>
+  rooms.map((r) => (r.thumbnailDataUrl === undefined ? r : { ...r, thumbnailDataUrl: undefined }));
+
 export const toDraft = (t: FloorPlanTemplate): PlanDraft => ({
   name: t.name,
   bhkLabel: t.bhkLabel,
@@ -71,7 +74,8 @@ export const toDraft = (t: FloorPlanTemplate): PlanDraft => ({
   ...(t.sourceImageUrl && { sourceImageUrl: t.sourceImageUrl }),
   walls: t.walls,
   openings: t.openings,
-  rooms: t.rooms,
+  // Pictures are taken by the Publish tab, and would only be out of date after an edit.
+  rooms: withoutPictures(t.rooms),
   furniture: t.furniture,
 });
 

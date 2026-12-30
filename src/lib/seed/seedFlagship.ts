@@ -31,6 +31,7 @@ export async function seedFlagship(db: PrismaClient, { reset = false } = {}) {
         organizationId: project.organizationId,
         slug: project.slug,
         name: project.name,
+        publishedAt: new Date(),
         location: json(project.location),
         site: json(project.site),
       },

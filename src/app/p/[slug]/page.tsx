@@ -1,15 +1,15 @@
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { TowerHud } from "@/components/hud/TowerHud";
+import { ProjectViewer } from "@/components/ProjectViewer";
 import { SceneLoading } from "@/components/three/SceneBoundary";
-import { TowerStage } from "@/components/three/tower/TowerStage";
-import { toTowerProject } from "@/lib/geometry/towerLayout";
-import { getProjectBySlug } from "@/lib/projects";
+import { getPublicProject } from "@/lib/projects";
 
 export async function generateMetadata({ params }: PageProps<"/p/[slug]">): Promise<Metadata> {
-  const project = await getProjectBySlug((await params).slug);
-  return { title: project?.name ?? "Project not found" };
+  const found = await getPublicProject((await params).slug);
+  if (!found) return { title: "Project not found" };
+  const { name, location } = found.project;
+  const description = `Explore ${name} in ${location.city} in 3D, from the tower down to each room.`;
+  return { title: name, description, openGraph: { title: name, description }, ...(found.isDraft && { robots: { index: false } }) };
 }
 
 export default function ProjectPage({ params }: PageProps<"/p/[slug]">) {
@@ -19,21 +19,5 @@ export default function ProjectPage({ params }: PageProps<"/p/[slug]">) {
         <ProjectViewer params={params} />
       </Suspense>
     </main>
-  );
-}
-
-async function ProjectViewer({ params }: Pick<PageProps<"/p/[slug]">, "params">) {
-  const { slug } = await params;
-  const project = await getProjectBySlug(slug);
-  if (!project) notFound();
-
-  // Plans that no home uses may be unfinished drafts, so they stay in the studio.
-  const used = new Set(project.units.map((u) => u.templateId));
-  const tower = toTowerProject({ ...project, floorPlanTemplates: project.floorPlanTemplates.filter((t) => used.has(t.id)) });
-  return (
-    <>
-      <TowerStage project={tower} />
-      <TowerHud project={tower} />
-    </>
   );
 }

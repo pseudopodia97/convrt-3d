@@ -24,7 +24,7 @@ export default function Home() {
 }
 
 async function ProjectList() {
-  const projects = await listProjects();
+  const projects = await listProjects({ publishedOnly: true });
   const studio = studioOpen() && (
     <Link href="/studio" className="pointer-events-auto mt-6 inline-block text-sm text-stone transition-colors hover:text-ivory">
       Open the studio
@@ -33,7 +33,7 @@ async function ProjectList() {
   if (projects.length === 0) {
     return (
       <>
-        <p className="mt-8 text-stone">No projects yet.</p>
+        <p className="mt-8 text-stone">No projects published yet.</p>
         {studio}
       </>
     );

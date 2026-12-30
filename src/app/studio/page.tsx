@@ -5,6 +5,7 @@ import { Suspense } from "react";
 import { ProjectList } from "@/components/studio/ProjectList";
 import { listProjects } from "@/lib/projects";
 import { locationSchema, siteSchema } from "@/lib/schema/project";
+import { siteOrigin } from "@/lib/siteOrigin";
 import { requireStudio } from "@/lib/studio/access";
 
 export const metadata: Metadata = { title: "Studio", robots: { index: false } };
@@ -28,6 +29,7 @@ async function Projects() {
   const projects = await listProjects();
   return (
     <ProjectList
+      origin={await siteOrigin()}
       projects={projects.map((p) => ({
         id: p.id,
         slug: p.slug,
@@ -36,6 +38,7 @@ async function Projects() {
         floors: siteSchema.parse(p.site).towerFloors,
         homes: p._count.units,
         leads: p._count.leads,
+        isLive: p.publishedAt !== null,
       }))}
     />
   );

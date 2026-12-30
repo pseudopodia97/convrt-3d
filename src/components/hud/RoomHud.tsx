@@ -4,6 +4,7 @@ import { ArrowLeft, LayoutPanelTop, Rotate3d } from "lucide-react";
 import { useEffect } from "react";
 import type { TowerProject } from "@/lib/geometry/towerLayout";
 import { useViewerStore } from "@/store/useViewerStore";
+import type { RoomDefinition } from "@/types/project";
 
 function useHome(project: TowerProject) {
   const unitId = useViewerStore((s) => s.selectedUnitId);
@@ -76,6 +77,8 @@ export function RoomList({ project }: { project: TowerProject }) {
   const roomIn = useViewerStore((s) => s.roomIn);
   const images = useViewerStore((s) => s.roomImages);
   if (!home || !open) return null;
+  // The stored picture shows until one is taken with the visitor's own light and finish.
+  const pictureOf = (room: RoomDefinition) => images[room.id] ?? room.thumbnailDataUrl;
   return (
     <nav
       aria-label="Rooms"
@@ -92,7 +95,7 @@ export function RoomList({ project }: { project: TowerProject }) {
           <span
             aria-hidden
             className="h-10 w-15 shrink-0 rounded-lg bg-ivory/8 bg-cover bg-center"
-            style={images[room.id] ? { backgroundImage: `url(${images[room.id]})` } : undefined}
+            style={pictureOf(room) ? { backgroundImage: `url(${pictureOf(room)})` } : undefined}
           />
           {room.name}
         </button>
