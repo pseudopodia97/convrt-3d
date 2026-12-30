@@ -62,3 +62,19 @@ export function CoveLights({ size: [w, d], at: [x, z], height = 2.7, border = 0.
     </>
   );
 }
+
+const UNDER_CABINET: PresetLevels = {
+  DAY: { intensity: 5 },
+  GOLDEN_HOUR: { intensity: 9 },
+  NIGHT: { intensity: 14 },
+};
+
+/** Warm strip under kitchen wall units, washing the worktop. Shines straight down. */
+export function UnderCabinetLight({ length, at, turn }: { length: number; at: Vec3; turn: number }) {
+  const light = usePresetLight<RectAreaLight>(UNDER_CABINET);
+  return (
+    <group position={at} rotation-y={turn}>
+      <rectAreaLight ref={light} args={["#ffc98a", 0, length, 0.06]} rotation-x={-Math.PI / 2} />
+    </group>
+  );
+}

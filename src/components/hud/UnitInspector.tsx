@@ -1,0 +1,144 @@
+"use client";
+
+import { ArrowLeft } from "lucide-react";
+import { useEffect } from "react";
+import { roomSize } from "@/lib/geometry/roomSize";
+import type { TowerProject } from "@/lib/geometry/towerLayout";
+import { formatPrice } from "@/lib/units/filterUnits";
+import { useViewerStore, type FinishPreset } from "@/store/useViewerStore";
+import { FACING, STATUS } from "./unitLabels";
+
+const FINISHES: { value: FinishPreset; label: string; swatch: string }[] = [
+  { value: "MARBLE", label: "Italian Marble", swatch: "#efece6" },
+  { value: "OAK", label: "Warm Oak", swatch: "#c89f76" },
+  { value: "STONE", label: "Matte Stone", swatch: "#cfc8bb" },
+];
+const area = new Intl.NumberFormat("en-IN", { maximumFractionDigits: 0 });
+const option =
+  "flex-1 rounded-lg px-2 py-2 text-sm text-stone transition-colors hover:text-ivory aria-pressed:bg-ivory/12 aria-pressed:text-ivory";
+
+/** Details and options for the home being viewed. */
+export function UnitInspector({ project }: { project: TowerProject }) {
+  const unitId = useViewerStore((s) => s.selectedUnitId);
+  const open = useViewerStore((s) => s.homeOpen);
+  const activeRoom = useViewerStore((s) => s.activeRoomId);
+  const finish = useViewerStore((s) => s.finishPreset);
+  const furnished = useViewerStore((s) => s.showFurniture);
+  const sizes = useViewerStore((s) => s.showDimensions);
+  const { leaveHome, setActiveRoom, setFinish, setShowFurniture, setShowDimensions, setBooking } =
+    useViewerStore.getState();
+
+  useEffect(() => {
+    if (!unitId) return;
+    const back = (e: KeyboardEvent) => {
+      if (e.key === "Escape") useViewerStore.getState().leaveHome();
+    };
+    window.addEventListener("keydown", back);
+    return () => window.removeEventListener("keydown", back);
+  }, [unitId]);
+
+  const unit = project.units.find((u) => u.unitId === unitId);
+  const plan = project.plans.find((p) => p.id === unit?.templateId);
+  if (!unit || !plan) return null;
+  const status = STATUS[unit.status];
+  return (
+    <section
+      aria-label={`Home ${unit.unitId}`}
+      className="glass pointer-events-auto flex max-h-[46dvh] w-full flex-col self-end rounded-2xl sm:max-h-full sm:w-88"
+    >
+      <div className="border-b border-line p-4 sm:p-5">
+        <button
+          type="button"
+          onClick={leaveHome}
+          className="-ml-1 flex items-center gap-1.5 rounded-lg px-1 text-sm text-stone transition-colors hover:text-ivory"
+        >
+          <ArrowLeft size={16} strokeWidth={1.5} aria-hidden />
+          Back to Tower
+        </button>
+        <div className="mt-3 flex items-end justify-between gap-3">
+          <h2 className="font-display text-2xl leading-tight sm:text-3xl">Home {unit.unitId}</h2>
+          <p className="text-lg tabular-nums">{formatPrice(unit.priceINR)}</p>
+        </div>
+        <div className="mt-1 flex justify-between gap-3 text-sm text-stone">
+          <p>
+            {plan.name}, {plan.bhkLabel}
+          </p>
+          <p className={status.tone}>{status.label}</p>
+        </div>
+        <p className="mt-1 text-sm text-stone">
+          Floor {unit.floor}, {area.format(plan.areaSqFt)} sq ft, {FACING[unit.facing]} facing
+        </p>
+      </div>
+
+      <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto p-4 sm:p-5">
+        {!open && (
+          <p role="status" className="text-sm text-gold">
+            Opening the home…
+          </p>
+        )}
+        <div role="group" aria-label="Floor finish">
+          <p className="mb-2 text-sm text-stone">Living area finish</p>
+          <div className="grid grid-cols-3 gap-2">
+            {FINISHES.map((f) => (
+              <button
+                key={f.value}
+                type="button"
+                aria-pressed={finish === f.value}
+                onClick={() => setFinish(f.value)}
+                className="rounded-xl border border-line p-2 text-left text-xs text-stone transition-colors hover:text-ivory aria-pressed:border-gold aria-pressed:text-ivory"
+              >
+                <span className="mb-2 block h-7 rounded-md" style={{ background: f.swatch }} />
+                {f.label}
+              </button>
+            ))}
+          </div>
+        </div>
+        <div className="flex rounded-xl border border-line p-1" role="group" aria-label="Interior">
+          <button type="button" aria-pressed={furnished} onClick={() => setShowFurniture(true)} className={option}>
+            Furnished
+          </button>
+          <button type="button" aria-pressed={!furnished} onClick={() => setShowFurniture(false)} className={option}>
+            Bare shell
+          </button>
+        </div>
+        <label className="flex items-center justify-between gap-3 text-sm">
+          Show dimensions
+          <input
+            type="checkbox"
+            checked={sizes}
+            onChange={(e) => setShowDimensions(e.target.checked)}
+            className="size-5 accent-gold"
+          />
+        </label>
+        <div>
+          <p className="mb-1 text-sm text-stone">Rooms</p>
+          <ul className="divide-y divide-line">
+            {plan.rooms.map((room) => (
+              <li key={room.id}>
+                <button
+                  type="button"
+                  disabled={!open}
+                  aria-pressed={activeRoom === room.id}
+                  onClick={() => setActiveRoom(activeRoom === room.id ? null : room.id)}
+                  className="flex w-full items-baseline justify-between gap-3 py-2.5 text-left text-sm transition-colors hover:text-gold aria-pressed:text-gold"
+                >
+                  {room.name}
+                  <span className="text-stone tabular-nums">{roomSize(room.polygon).label}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </div>
+      <div className="border-t border-line p-4">
+        <button
+          type="button"
+          onClick={() => setBooking({ unitId: unit.unitId })}
+          className="champagne w-full justify-center py-3"
+        >
+          {unit.status === "AVAILABLE" ? "Book Now" : "Ask about this home"}
+        </button>
+      </div>
+    </section>
+  );
+}

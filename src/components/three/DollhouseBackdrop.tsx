@@ -13,8 +13,8 @@ const BACKDROP_LAYER = 1;
  * Linear HDR inputs that PostFX turns into #06164a (top) and #0c2675 (bottom) on screen.
  * Solve them again if the tone mapping, exposure or grade changes.
  */
-const TOP = new Vector3(0.0115, 0.0123, 0.0455);
-const BOTTOM = new Vector3(0.0167, 0.0169, 0.0975);
+export const BACKDROP_TOP = new Vector3(0.0115, 0.0123, 0.0455);
+export const BACKDROP_BOTTOM = new Vector3(0.0167, 0.0169, 0.0975);
 
 /** Midnight-blue gradient that fades in behind the cutaway in dollhouse view. */
 export function DollhouseBackdrop() {
@@ -34,7 +34,7 @@ export function DollhouseBackdrop() {
       new ShaderMaterial({
         transparent: true,
         depthWrite: false,
-        uniforms: { top: { value: TOP }, bottom: { value: BOTTOM }, opacity: { value: 0 } },
+        uniforms: { top: { value: BACKDROP_TOP }, bottom: { value: BACKDROP_BOTTOM }, opacity: { value: 0 } },
         vertexShader: /* glsl */ `
           varying float height;
           void main() {

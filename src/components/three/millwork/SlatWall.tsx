@@ -20,10 +20,12 @@ interface SlatWallProps {
   at: Vec3;
   /** Rotation about Y. At 0 the panel faces +Z. */
   turn?: number;
+  /** Turn off where many small lights would make the narrow gaps shimmer. */
+  slatShadows?: boolean;
 }
 
 /** Vertical oak slats on a dark backing, for feature walls. */
-export function SlatWall({ width, height, at, turn = 0 }: SlatWallProps) {
+export function SlatWall({ width, height, at, turn = 0, slatShadows = true }: SlatWallProps) {
   const m = usePbrMaterials();
   const slats = useRef<InstancedMesh>(null);
   const count = Math.max(1, Math.floor(width / PITCH));
@@ -48,7 +50,7 @@ export function SlatWall({ width, height, at, turn = 0 }: SlatWallProps) {
         key={count}
         ref={slats}
         args={[geometry, m.oakPanel, count]}
-        castShadow
+        castShadow={slatShadows}
         receiveShadow
       />
     </group>

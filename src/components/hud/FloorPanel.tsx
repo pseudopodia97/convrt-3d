@@ -1,18 +1,12 @@
 "use client";
 
-import { ChevronDown, ChevronUp, X } from "lucide-react";
+import { ArrowRight, ChevronDown, ChevronUp, X } from "lucide-react";
 import { useEffect, useMemo } from "react";
 import type { TowerProject } from "@/lib/geometry/towerLayout";
 import { filterUnits, floorSummary, formatPrice, unitsOnFloor } from "@/lib/units/filterUnits";
 import { useViewerStore } from "@/store/useViewerStore";
-import type { UnitInstance } from "@/types/project";
+import { FACING, STATUS } from "./unitLabels";
 
-const STATUS: Record<UnitInstance["status"], { label: string; tone: string }> = {
-  AVAILABLE: { label: "Available", tone: "text-gold" },
-  HOLD: { label: "On hold", tone: "text-stone" },
-  SOLD: { label: "Sold", tone: "text-stone" },
-};
-const FACING = { NORTH: "North", EAST: "East", SOUTH: "South", WEST: "West" };
 const area = new Intl.NumberFormat("en-IN", { maximumFractionDigits: 0 });
 const iconButton =
   "rounded-lg p-2 text-stone transition-colors hover:bg-ivory/10 hover:text-ivory disabled:pointer-events-none disabled:opacity-35";
@@ -22,13 +16,14 @@ export function FloorPanel({ project }: { project: TowerProject }) {
   const { units, homes, site } = project;
   const floor = useViewerStore((s) => s.selectedFloor);
   const filters = useViewerStore((s) => s.filters);
-  const { setSelectedFloor } = useViewerStore.getState();
+  const { setSelectedFloor, enterHome } = useViewerStore.getState();
   const matching = useMemo(
     () => new Set(filterUnits(units, homes, filters).map((u) => u.unitId)),
     [units, homes, filters],
   );
 
-  const open = floor !== null;
+  const inHome = useViewerStore((s) => s.selectedUnitId !== null);
+  const open = floor !== null && !inHome;
   useEffect(() => {
     if (!open) return;
     const close = (e: KeyboardEvent) => {
@@ -38,7 +33,7 @@ export function FloorPanel({ project }: { project: TowerProject }) {
     return () => window.removeEventListener("keydown", close);
   }, [open]);
 
-  if (floor === null) return null;
+  if (floor === null || inHome) return null;
   const summary = floorSummary(units, homes, floor);
   return (
     <section
@@ -84,18 +79,33 @@ export function FloorPanel({ project }: { project: TowerProject }) {
           const home = homes.find((h) => h.id === unit.templateId);
           const status = STATUS[unit.status];
           return (
-            <li key={unit.unitId} className={matching.has(unit.unitId) ? "py-3" : "py-3 opacity-60"}>
-              <div className="flex items-baseline justify-between gap-3">
-                <span className="text-base tabular-nums">{unit.unitId}</span>
-                <span className="text-base tabular-nums">{formatPrice(unit.priceINR)}</span>
-              </div>
-              <div className="mt-1 flex items-baseline justify-between gap-3 text-sm text-stone">
-                <span>
-                  {home && `${home.bhkLabel}, ${area.format(home.areaSqFt)} sq ft, `}
-                  {FACING[unit.facing]} facing
+            <li key={unit.unitId} className={matching.has(unit.unitId) ? "" : "opacity-60"}>
+              <button
+                type="button"
+                onClick={() => enterHome(unit.unitId)}
+                className="group -mx-4 block w-[calc(100%+2rem)] px-4 py-3 text-left transition-colors hover:bg-ivory/6 focus-visible:-outline-offset-2"
+              >
+                <span className="flex items-baseline justify-between gap-3 text-base tabular-nums">
+                  <span>{unit.unitId}</span>
+                  <span>{formatPrice(unit.priceINR)}</span>
                 </span>
-                <span className={`shrink-0 ${status.tone}`}>{status.label}</span>
-              </div>
+                <span className="mt-1 flex items-baseline justify-between gap-3 text-sm text-stone">
+                  <span>
+                    {home && `${home.bhkLabel}, ${area.format(home.areaSqFt)} sq ft, `}
+                    {FACING[unit.facing]} facing
+                  </span>
+                  <span className={`shrink-0 ${status.tone}`}>{status.label}</span>
+                </span>
+                <span className="mt-1.5 flex items-center gap-1.5 text-sm text-stone transition-colors group-hover:text-gold group-focus-visible:text-gold">
+                  Explore 3D Plan
+                  <ArrowRight
+                    size={15}
+                    strokeWidth={1.75}
+                    aria-hidden
+                    className="transition group-hover:translate-x-1 motion-reduce:transition-none pointer-fine:opacity-0 pointer-fine:group-hover:opacity-100 pointer-fine:group-focus-visible:opacity-100"
+                  />
+                </span>
+              </button>
             </li>
           );
         })}

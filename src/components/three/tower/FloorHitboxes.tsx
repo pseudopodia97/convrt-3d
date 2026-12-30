@@ -94,7 +94,7 @@ export function FloorHitboxes({ layout, project }: { layout: TowerLayout; projec
     // A finger has no hover: a tap goes straight to selecting.
     if (e.pointerType !== "mouse" || e.instanceId === undefined) return;
     const state = useViewerStore.getState();
-    if (state.isTransitioning || e.buttons > 0) {
+    if (state.isTransitioning || state.selectedUnitId || e.buttons > 0) {
       if (state.hoveredFloor !== null) leave();
       return;
     }
@@ -106,7 +106,7 @@ export function FloorHitboxes({ layout, project }: { layout: TowerLayout; projec
 
   const click = (e: ThreeEvent<MouseEvent>) => {
     const state = useViewerStore.getState();
-    if (e.delta > DRAG || e.instanceId === undefined || state.isTransitioning) return;
+    if (e.delta > DRAG || e.instanceId === undefined || state.isTransitioning || state.selectedUnitId) return;
     e.stopPropagation();
     leave();
     state.setSelectedFloor(boxes[e.instanceId].floor);

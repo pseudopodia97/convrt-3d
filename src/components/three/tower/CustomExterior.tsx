@@ -2,11 +2,11 @@
 
 import { useGLTF } from "@react-three/drei";
 import { Component, Suspense, useLayoutEffect, useMemo, type ReactNode } from "react";
-import { AdditiveBlending, Mesh, MeshStandardMaterial } from "three";
+import { AdditiveBlending, Mesh, MeshStandardMaterial, type Material } from "three";
 import type { Part } from "@/lib/geometry/facade";
 import { floorLevel, pointOn, type TowerLayout } from "@/lib/geometry/towerLayout";
 import { Instances } from "./Instances";
-import { floorAware } from "./towerState";
+import { floorAware, openable } from "./towerState";
 
 const DRACO = "/assets/draco/";
 
@@ -27,7 +27,7 @@ class ModelBoundary extends Component<{ fallback: ReactNode; children: ReactNode
 let highlight: MeshStandardMaterial | undefined;
 /** An uploaded model knows nothing about floors, so light is added over it instead. */
 const highlightMaterial = () =>
-  (highlight ??= floorAware(
+  (highlight ??= openable(floorAware(
     new MeshStandardMaterial({
       color: "#000000",
       roughness: 1,
@@ -38,7 +38,7 @@ const highlightMaterial = () =>
       fog: false,
     }),
     `totalEmissiveRadiance += vec3(1.0, 0.44, 0.10) * (floorGlow * 3.0 + floorTexel.b * floorTexel.r * 0.35);`,
-  ));
+  )));
 
 function FloorBands({ layout }: { layout: TowerLayout }) {
   const parts = useMemo(
@@ -59,7 +59,13 @@ function Model({ url }: { url: string }) {
   const { scene } = useGLTF(url, DRACO);
   useLayoutEffect(() => {
     scene.traverse((o) => {
-      if (o instanceof Mesh) o.castShadow = o.receiveShadow = true;
+      if (!(o instanceof Mesh)) return;
+      o.castShadow = o.receiveShadow = true;
+      for (const material of [o.material].flat() as Material[]) {
+        if (material.userData.openable) continue;
+        material.userData.openable = true;
+        openable(material);
+      }
     });
   }, [scene]);
   return <primitive object={scene} />;

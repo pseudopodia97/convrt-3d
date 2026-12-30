@@ -31,12 +31,25 @@ export interface ProjectSite {
   customExteriorGlbUrl?: string;
 }
 
+/** A feature finish on part of one wall face. */
+export interface WallAccent {
+  /** Face on the left or right when walking from the wall's start to its end, seen from above. */
+  side: "LEFT" | "RIGHT";
+  /** Distances from the wall's start. */
+  from: number;
+  to: number;
+  finish: "OAK_SLATS";
+  /** Hangs a framed artwork in the middle. */
+  art?: boolean;
+}
+
 export interface Wall {
   id: string;
   start: Vec2;
   end: Vec2;
   height: number;
   thickness: number;
+  accents?: WallAccent[];
 }
 
 export interface Opening {

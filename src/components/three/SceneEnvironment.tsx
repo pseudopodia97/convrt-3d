@@ -19,6 +19,7 @@ import {
 import { HDRLoader } from "three/examples/jsm/loaders/HDRLoader.js";
 import { sunPosition, type LightingPreset } from "@/lib/geometry/sunPosition";
 import { useViewerStore } from "@/store/useViewerStore";
+import { interior, SWAP } from "./interior";
 
 interface HdriPreset {
   url: string;
@@ -137,7 +138,7 @@ export function SceneEnvironment({ shadowRadius = 12, shadowCenterY = 0 }: Scene
   const target = useMemo(() => new Object3D(), []);
   const wanted = useRef<LoadedHdri | null>(null);
   const shown = useRef<LoadedHdri | null>(null);
-  const live = useRef({ hour: useViewerStore.getState().sunHour, fade: 0, roof: 1, sky: 1, frame: 0, shadowHour: -1 });
+  const live = useRef({ hour: useViewerStore.getState().sunHour, fade: 0, inside: false, roof: 1, sky: 1, frame: 0, shadowHour: -1 });
 
   const onReady = useMemo(() => (h: LoadedHdri) => void (wanted.current = h), []);
 
@@ -162,8 +163,24 @@ export function SceneEnvironment({ shadowRadius = 12, shadowCenterY = 0 }: Scene
     easing.damp(l, "sky", viewMode === "TOWER" ? OUTDOOR_SKY[lightingPreset] : 1, 0.5, dt);
     if (sun.current) {
       const high = MathUtils.smoothstep(elevationDeg, 4, 35);
-      sun.current.position.set(...direction).multiplyScalar(sunDistance);
-      sun.current.position.y += shadowCenterY;
+      // Shadows cover the whole tower, or closely fit the home that has been opened.
+      const inside = interior.open > SWAP;
+      if (inside !== l.inside) {
+        l.inside = inside;
+        const { shadow } = sun.current;
+        const radius = inside ? interior.radius : shadowRadius;
+        Object.assign(shadow.camera, { left: -radius, right: radius, top: radius, bottom: -radius, far: radius * 6 });
+        shadow.camera.updateProjectionMatrix();
+        shadow.bias = inside || shadowRadius <= 40 ? -0.0003 : -0.0001;
+        shadow.normalBias = inside || shadowRadius <= 40 ? 0.02 : 0.08;
+        shadow.needsUpdate = true;
+        if (inside) sun.current.target.position.copy(interior.centre);
+        else sun.current.target.position.set(0, shadowCenterY, 0);
+      }
+      sun.current.position
+        .set(...direction)
+        .multiplyScalar(inside ? interior.radius * 3 : sunDistance)
+        .add(sun.current.target.position);
       sun.current.intensity =
         l.roof *
         MathUtils.lerp(LOW_SUN_INTENSITY, HIGH_SUN_INTENSITY, high) *

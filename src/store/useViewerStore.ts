@@ -21,6 +21,10 @@ interface ViewerState {
   sunInUse: boolean;
   selectedUnitId: string | null;
   activeRoomId: string | null;
+  /** False while the chosen home is loading and flying in. */
+  homeOpen: boolean;
+  /** Set while the booking form is open; `unitId` is null for a general visit. */
+  booking: { unitId: string | null } | null;
   /** Always derived from sunHour, so the two can't disagree. */
   lightingPreset: LightingPreset;
   sunHour: number;
@@ -40,6 +44,14 @@ interface ViewerState {
   setFilters: (filters: Partial<UnitFilters>) => void;
   setShowSunPath: (showSunPath: boolean) => void;
   setSunInUse: (sunInUse: boolean) => void;
+  enterHome: (unitId: string) => void;
+  leaveHome: () => void;
+  setHomeOpen: (homeOpen: boolean) => void;
+  setActiveRoom: (activeRoomId: string | null) => void;
+  setFinish: (finishPreset: FinishPreset) => void;
+  setShowFurniture: (showFurniture: boolean) => void;
+  setShowDimensions: (showDimensions: boolean) => void;
+  setBooking: (booking: { unitId: string | null } | null) => void;
 }
 
 const presetAt = (hour: number, lat: number) =>
@@ -54,6 +66,8 @@ export const useViewerStore = create<ViewerState>()((set) => ({
   sunInUse: false,
   selectedUnitId: null,
   activeRoomId: null,
+  homeOpen: false,
+  booking: null,
   lightingPreset: "GOLDEN_HOUR",
   sunHour: PRESET_HOURS.GOLDEN_HOUR,
   site: { lat: 19.076, northAngleDeg: 0 },
@@ -77,4 +91,12 @@ export const useViewerStore = create<ViewerState>()((set) => ({
   setFilters: (filters) => set((s) => ({ filters: { ...s.filters, ...filters } })),
   setShowSunPath: (showSunPath) => set({ showSunPath }),
   setSunInUse: (sunInUse) => set({ sunInUse }),
+  enterHome: (selectedUnitId) => set({ selectedUnitId, activeRoomId: null, homeOpen: false }),
+  leaveHome: () => set({ selectedUnitId: null, activeRoomId: null, homeOpen: false }),
+  setHomeOpen: (homeOpen) => set({ homeOpen }),
+  setActiveRoom: (activeRoomId) => set({ activeRoomId }),
+  setFinish: (finishPreset) => set({ finishPreset }),
+  setShowFurniture: (showFurniture) => set({ showFurniture }),
+  setShowDimensions: (showDimensions) => set({ showDimensions }),
+  setBooking: (booking) => set({ booking }),
 }));

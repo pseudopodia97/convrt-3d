@@ -8,7 +8,7 @@ import {
   SRGBColorSpace,
 } from "three";
 import { GLOW_MIN } from "@/lib/materials/pbrPresets";
-import { towerUniforms } from "./towerState";
+import { openable, towerUniforms } from "./towerState";
 
 function radial(stops: [number, string][]) {
   const canvas = document.createElement("canvas");
@@ -190,4 +190,10 @@ function build() {
 }
 
 let shared: ReturnType<typeof build> | undefined;
-export const siteMaterials = () => (shared ??= build());
+export function siteMaterials() {
+  if (!shared) {
+    shared = build();
+    Object.values(shared).forEach(openable);
+  }
+  return shared;
+}

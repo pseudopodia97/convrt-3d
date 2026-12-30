@@ -1,4 +1,7 @@
+"use client";
+
 import Link from "next/link";
+import { useViewerStore } from "@/store/useViewerStore";
 
 export function TopBar({ name, detail }: { name: string; detail: string }) {
   return (
@@ -7,12 +10,21 @@ export function TopBar({ name, detail }: { name: string; detail: string }) {
         <h1 className="font-display text-xl sm:text-3xl">{name}</h1>
         <p className="mt-1 text-sm text-stone">{detail}</p>
       </div>
-      <Link
-        href="/"
-        className="glass pointer-events-auto shrink-0 rounded-full px-4 py-2 text-sm transition-colors hover:border-gold/60"
-      >
-        All projects
-      </Link>
+      <div className="pointer-events-auto flex shrink-0 items-center gap-2">
+        <Link
+          href="/"
+          className="glass max-sm:hidden rounded-full px-4 py-2 text-sm transition-colors hover:border-gold/60"
+        >
+          All projects
+        </Link>
+        <button
+          type="button"
+          onClick={() => useViewerStore.getState().setBooking({ unitId: null })}
+          className="champagne px-5 py-2"
+        >
+          Book a Visit
+        </button>
+      </div>
     </header>
   );
 }

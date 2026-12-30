@@ -20,7 +20,7 @@ const LOOK_DISTANCE = 0.05;
 
 const LIMITS: Record<ViewMode, { min: number; max: number; minPolar: number; maxPolar: number }> = {
   TOWER: { min: 45, max: 260, minPolar: 0.35, maxPolar: Math.PI / 2 - 0.04 },
-  DOLLHOUSE: { min: 5, max: 32, minPolar: 0.1, maxPolar: Math.PI / 2 - 0.12 },
+  DOLLHOUSE: { min: 5, max: 64, minPolar: 0.1, maxPolar: Math.PI / 2 - 0.12 },
   ROOM: { min: LOOK_DISTANCE, max: LOOK_DISTANCE, minPolar: 0.6, maxPolar: 2.4 },
 };
 

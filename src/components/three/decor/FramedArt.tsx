@@ -21,10 +21,12 @@ interface FramedArtProps {
   at: Vec3;
   /** Rotation about Y. At 0 the art faces +Z. */
   turn?: number;
+  /** Adds the real picture light. Leave it off where many lights are already on. */
+  lit?: boolean;
 }
 
 /** Framed canvas with a brass picture light that grazes down the wall behind it. */
-export function FramedArt({ width, height, at, turn = 0 }: FramedArtProps) {
+export function FramedArt({ width, height, at, turn = 0, lit = true }: FramedArtProps) {
   const { bronze, brass, ledWarm } = usePbrMaterials();
   const print = useMemo(() => {
     const paint = colourTexture(abstractPainting(width / height));
@@ -49,7 +51,7 @@ export function FramedArt({ width, height, at, turn = 0 }: FramedArtProps) {
       <Box size={[width * 0.45, 0.022, 0.03]} at={[0, lamp, 0.14]} material={brass} />
       <Box size={[width * 0.43, 0.004, 0.018]} at={[0, lamp - 0.013, 0.14]} material={ledWarm} />
       <primitive object={target} position={[0, -height, 0.02]} />
-      <spotLight
+      {lit && <spotLight
         ref={light}
         target={target}
         position={[0, lamp + 0.12, 0.34]}
@@ -64,7 +66,7 @@ export function FramedArt({ width, height, at, turn = 0 }: FramedArtProps) {
         shadow-camera-near={0.03}
         shadow-bias={-0.001}
         shadow-normalBias={0.004}
-      />
+      />}
     </group>
   );
 }

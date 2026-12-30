@@ -1,4 +1,5 @@
-import { DataTexture, NearestFilter, RGBAFormat, UnsignedByteType, Vector2, type Material } from "three";
+import { BACKDROP_BOTTOM, BACKDROP_TOP } from "../DollhouseBackdrop";
+import { DataTexture, NearestFilter, RGBAFormat, UnsignedByteType, Vector2, AdditiveBlending, type Material } from "three";
 
 /** Covers the tallest tower the schema allows, plus index 0 for the lobby and roof. */
 const MAX_FLOORS = 128;
@@ -17,6 +18,15 @@ export const towerUniforms = {
   night: { value: 0 },
   /** Height, and distance from the axis to the facade, for reflections on the ground. */
   towerSize: { value: new Vector2(98, 17) },
+  /** Parts above this height dissolve when a home opens. */
+  openCut: { value: 1e6 },
+  /** Parts above this height also rise. */
+  openAbove: { value: 1e6 },
+  openLift: { value: 0 },
+  openDissolve: { value: 0 },
+  /** Blends everything left into the dollhouse backdrop. */
+  openVeil: { value: 0 },
+  viewHeight: { value: 1 },
 };
 
 const current = {
@@ -127,4 +137,81 @@ export function floorAware<M extends Material>(material: M, emissive = "", decla
   };
   material.customProgramCacheKey = () => `floor-aware:${emissive}${declarations}`;
   return material;
+}
+
+const vec3 = (v: { x: number; y: number; z: number }) =>
+  `vec3(${[v.x, v.y, v.z].map((n) => n.toFixed(5)).join(", ")})`;
+
+/**
+ * Lets a tower or site material take part in opening a home: what stands above it rises and
+ * dissolves, then the rest melts into the blue backdrop. Apply it last, after other patches.
+ */
+export function openable<M extends Material>(material: M): M {
+  const patch = material.onBeforeCompile;
+  const key = material.customProgramCacheKey();
+  const veil =
+    material.blending === AdditiveBlending
+      ? "gl_FragColor.rgb *= 1.0 - openVeil;"
+      : `gl_FragColor.rgb = mix(gl_FragColor.rgb, mix(${vec3(BACKDROP_BOTTOM)}, ${vec3(BACKDROP_TOP)}, smoothstep(0.0, 1.0, gl_FragCoord.y / viewHeight)), openVeil);`;
+  material.onBeforeCompile = (shader, renderer) => {
+    patch.call(material, shader, renderer);
+    Object.assign(shader.uniforms, towerUniforms);
+    shader.vertexShader = shader.vertexShader
+      .replace(
+        "#include <common>",
+        `#include <common>
+        uniform float openCut;
+        uniform float openAbove;
+        uniform float openLift;
+        varying float vOpens;`,
+      )
+      .replace(
+        "#include <project_vertex>",
+        `#include <project_vertex>
+        #ifdef USE_INSTANCING
+          float partHeight = (modelMatrix * instanceMatrix[3]).y;
+        #else
+          float partHeight = (modelMatrix * vec4(transformed, 1.0)).y;
+        #endif
+        vOpens = step(openCut, partHeight);
+        gl_Position += projectionMatrix * viewMatrix * vec4(0.0, openLift * step(openAbove, partHeight), 0.0, 0.0);`,
+      );
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        "#include <common>",
+        `#include <common>
+        uniform float openDissolve;
+        uniform float openVeil;
+        uniform float viewHeight;
+        varying float vOpens;`,
+      )
+      .replace(
+        "#include <clipping_planes_fragment>",
+        `#include <clipping_planes_fragment>
+        // A shader that can discard stops the GPU skipping hidden pixels, so it is only compiled in
+        // while a home is open, which is when its lamps are in the scene.
+        #if NUM_POINT_LIGHTS > 0
+          if (vOpens > 0.5 && fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) < openDissolve) discard;
+        #endif`,
+      )
+      .replace("#include <fog_fragment>", `#include <fog_fragment>\n${veil}`);
+  };
+  material.customProgramCacheKey = () => `openable:${key}`;
+  return material;
+}
+
+const ramp = (from: number, to: number, x: number) => {
+  const t = Math.min(1, Math.max(0, (x - from) / (to - from)));
+  return t * t * (3 - 2 * t);
+};
+
+/** Sets how far the tower has opened, from 0 (whole) to 1 (gone, leaving only the home). */
+export function setOpening(open: number, level: number, floorHeight: number, viewHeight: number) {
+  const u = towerUniforms;
+  u.openCut.value = open > 0 ? level - 0.1 : 1e6;
+  u.openAbove.value = open > 0 ? level + floorHeight - 0.5 : 1e6;
+  u.openLift.value = ramp(0, 0.6, open) * 14;
+  u.openDissolve.value = ramp(0.08, 0.55, open) * 1.01;
+  u.openVeil.value = ramp(0.45, 0.9, open);
+  u.viewHeight.value = viewHeight;
 }

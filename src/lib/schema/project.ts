@@ -46,6 +46,17 @@ export const wallSchema = z.object({
   end: vec2,
   height: positive,
   thickness: positive,
+  accents: z
+    .array(
+      z.object({
+        side: z.enum(["LEFT", "RIGHT"]),
+        from: z.number().min(0),
+        to: positive,
+        finish: z.literal("OAK_SLATS"),
+        art: z.boolean().optional(),
+      }),
+    )
+    .optional(),
 }) satisfies z.ZodType<Wall>;
 
 export const openingSchema = z.object({

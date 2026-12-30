@@ -10,6 +10,7 @@ import type {
   UnitStatus,
   Vec2,
   Wall,
+  WallAccent,
 } from "@/types/project";
 
 const WALL_HEIGHT = 2.7;
@@ -17,12 +18,27 @@ const OUTER = 0.2;
 const INNER = 0.12;
 const EYE = 1.6;
 
-const wall = (id: string, start: Vec2, end: Vec2, thickness = INNER): Wall => ({
+const wall = (
+  id: string,
+  start: Vec2,
+  end: Vec2,
+  thickness = INNER,
+  accents?: WallAccent[],
+): Wall => ({
   id,
   start,
   end,
   height: WALL_HEIGHT,
   thickness,
+  ...(accents && { accents }),
+});
+
+const slats = (side: WallAccent["side"], from: number, to: number, art = false): WallAccent => ({
+  side,
+  from,
+  to,
+  finish: "OAK_SLATS",
+  ...(art && { art }),
 });
 
 const door = (id: string, wallId: string, offset: number, width = 0.9, height = 2.1): Opening => ({
@@ -161,8 +177,8 @@ function threeBhk(): FloorPlanTemplate {
       wall("n", [0, 0], [14, 0], OUTER),
       wall("e", [14, 0], [14, 11], OUTER),
       wall("s", [0, 11], [14, 11], OUTER),
-      wall("w", [0, 0], [0, 11], OUTER),
-      wall("hall-w", [4.6, 0], [4.6, 11]),
+      wall("w", [0, 0], [0, 11], OUTER, [slats("LEFT", 6.28, 10.88)]),
+      wall("hall-w", [4.6, 0], [4.6, 11], INNER, [slats("LEFT", 7.7, 10.7, true)]),
       wall("guest-s", [0, 3.8], [4.6, 3.8]),
       wall("primary-n", [0, 6.2], [4.6, 6.2]),
       wall("hall-e", [5.9, 0], [5.9, 2.9]),
@@ -181,7 +197,7 @@ function threeBhk(): FloorPlanTemplate {
       windowOf("w-guest", "w", 0.9, 2),
       windowOf("w-bath", "w", 4.6, 0.8, 1.4, 0.8),
       windowOf("w-primary", "s", 1, 2.6, 0.4, 2),
-      windowOf("w-bed3", "s", 10.8, 2.4, 0.4, 2),
+      windowOf("w-bed3", "s", 12, 1.8, 0.4, 2),
       windowOf("w-bath2", "e", 5.1, 0.8, 1.4, 0.8),
       windowOf("w-dining", "e", 1.2, 2, 0.6, 1.7),
     ],
@@ -202,14 +218,14 @@ function threeBhk(): FloorPlanTemplate {
       ["dining-chair", 11.3, 3.1, 180],
       ["dining-chair", 12.5, 3.1, 180],
       ["pendant-light", 11.9, 2.2, 0, 1.75],
-      ["bed-king", 1.25, 8.8, 90],
+      ["bed-king", 1.3, 8.8, 90],
       ["nightstand", 0.4, 7.45, 90],
       ["nightstand", 0.4, 10.15, 90],
       ["wardrobe", 2, 6.6, 0],
-      ["bed-queen", 1.2, 1.9, 90],
+      ["bed-queen", 1.26, 1.9, 90],
       ["nightstand", 0.4, 0.6, 90],
       ["wardrobe", 3.3, 0.45, 0],
-      ["bed-queen", 12.8, 9, -90],
+      ["bed-queen", 12.74, 9, -90],
       ["nightstand", 13.6, 7.7, -90],
       ["wardrobe", 11, 10.55, 180],
       ["vanity", 2, 4.15, 0],
@@ -329,8 +345,8 @@ function fourBhk(): FloorPlanTemplate {
       wall("n", [0, 0], [17, 0], OUTER),
       wall("e", [17, 0], [17, 12.5], OUTER),
       wall("s", [0, 12.5], [17, 12.5], OUTER),
-      wall("w", [0, 0], [0, 12.5], OUTER),
-      wall("hall-w", [5, 0], [5, 12.5]),
+      wall("w", [0, 0], [0, 12.5], OUTER, [slats("LEFT", 6.68, 12.38)]),
+      wall("hall-w", [5, 0], [5, 12.5], INNER, [slats("LEFT", 8.4, 12, true)]),
       wall("guest-s", [0, 4], [5, 4]),
       wall("primary-n", [0, 6.6], [5, 6.6]),
       wall("hall-e", [6.4, 0], [6.4, 3.4]),
@@ -350,7 +366,7 @@ function fourBhk(): FloorPlanTemplate {
       windowOf("w-guest", "w", 1, 2),
       windowOf("w-bath", "w", 4.9, 0.8, 1.4, 0.8),
       windowOf("w-primary", "s", 1.1, 2.8, 0.4, 2),
-      windowOf("w-bed3", "s", 13.2, 2.8, 0.4, 2),
+      windowOf("w-bed3", "s", 14.4, 2.3, 0.4, 2),
       windowOf("w-bath2", "e", 6.7, 0.8, 1.4, 0.8),
       windowOf("w-bed4", "e", 1.6, 2.6, 0.4, 2),
       windowOf("w-kitchen", "n", 8, 2.4, 1.1, 1.2),
@@ -372,17 +388,17 @@ function fourBhk(): FloorPlanTemplate {
       ["dining-chair", 11.5, 2.6, -90],
       ["dining-chair", 11.5, 3.8, -90],
       ["pendant-light", 10.6, 3.2, 0, 1.75],
-      ["bed-king", 1.25, 9.8, 90],
+      ["bed-king", 1.3, 9.8, 90],
       ["nightstand", 0.4, 8.4, 90],
       ["nightstand", 0.4, 11.2, 90],
       ["wardrobe", 2, 7, 0],
-      ["bed-queen", 1.2, 2, 90],
+      ["bed-queen", 1.26, 2, 90],
       ["nightstand", 0.4, 0.7, 90],
       ["wardrobe", 3.6, 0.45, 0],
-      ["bed-queen", 15.8, 10.5, -90],
+      ["bed-queen", 15.74, 10.5, -90],
       ["nightstand", 16.6, 9.2, -90],
       ["wardrobe", 13.3, 12.05, 180],
-      ["bed-queen", 15.8, 3, -90],
+      ["bed-queen", 15.74, 3, -90],
       ["nightstand", 16.6, 1.7, -90],
       ["wardrobe", 13.3, 0.45, 0],
       ["vanity", 2.2, 4.35, 0],

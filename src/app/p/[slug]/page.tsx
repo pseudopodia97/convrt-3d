@@ -27,7 +27,6 @@ async function ProjectViewer({ params }: Pick<PageProps<"/p/[slug]">, "params">)
   const project = await getProjectBySlug(slug);
   if (!project) notFound();
 
-  // Only what the tower needs goes to the browser: no furniture, rooms or inner walls.
   const tower = toTowerProject(project);
   return (
     <>

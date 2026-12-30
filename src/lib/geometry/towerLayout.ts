@@ -23,7 +23,7 @@ export interface HomeOutline {
 
 type PlanRect = [x0: number, y0: number, x1: number, y1: number];
 
-/** What the tower view needs in the browser. Leaves out furniture, rooms and inner walls. */
+/** What the viewer needs in the browser. */
 export interface TowerProject {
   name: string;
   slug: string;
@@ -31,6 +31,8 @@ export interface TowerProject {
   site: ProjectSite;
   homes: HomeOutline[];
   units: UnitInstance[];
+  /** Full floor plans, for stepping inside a home. */
+  plans: FloorPlanTemplate[];
 }
 
 /** World rectangle on the ground plane. */
@@ -157,6 +159,7 @@ export function toTowerProject(p: ProjectConfig): TowerProject {
     site: p.site,
     homes: p.floorPlanTemplates.map(homeOutline),
     units: p.units,
+    plans: p.floorPlanTemplates.map((t) => ({ ...t, sourceImageUrl: undefined })),
   };
 }
 

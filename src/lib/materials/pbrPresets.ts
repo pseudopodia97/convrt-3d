@@ -3,9 +3,11 @@
 import { useTexture } from "@react-three/drei";
 import { honedRoughness, wovenHeight } from "./proceduralTextures";
 import {
+  AdditiveBlending,
   CanvasTexture,
   Color,
   DoubleSide,
+  MeshBasicMaterial,
   MeshPhysicalMaterial,
   MeshStandardMaterial,
   RepeatWrapping,
@@ -41,7 +43,8 @@ const TEXTURED = {
   oak: { id: "laminate_floor_02", maps: ["diff", "nor", "arm"], size: 2, color: [1.75, 1.59, 1.43], roughness: 0.9, normal: 0.4 },
   oakPanel: { id: "oak_veneer_01", maps: ["diff", "nor", "arm"], size: 1.2, color: [1.61, 1.65, 1.86], roughness: 0.95, normal: 0.2 },
   stone: { id: "honed_limestone", maps: ["diff"], size: 4.8, color: "#ffffff", roughness: 0.42 },
-  deck: { id: "wood_floor_deck", maps: ["diff", "nor", "arm"], size: 2, color: "#d9b48c", roughness: 1, normal: 0.8, env: 0.7 },
+  // The deck photo is almost pure red, so only its relief is used.
+  deck: { id: "wood_floor_deck", maps: ["nor", "arm"], size: 2, color: "#a88d70", roughness: 1, normal: 0.8, env: 0.7 },
   plaster: { id: "painted_plaster_wall", maps: ["nor", "arm"], size: 2.5, color: "#f4f1ec", roughness: 1, normal: 0.12 },
   linen: { id: "rough_linen", maps: ["nor", "arm"], size: 0.5, color: "#ddd5c7", roughness: 1, normal: 1 },
 } as const satisfies Record<string, TexturedPreset>;
@@ -71,6 +74,24 @@ function tileTexture() {
   ctx.fillStyle = "#dedbd5";
   ctx.fillRect(3, 3, 506, 506);
   return repeat(new CanvasTexture(canvas), 0.6, true);
+}
+
+/** Brightest along the bottom edge, fading upwards and towards the ends. */
+function washTexture() {
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = 128;
+  const ctx = canvas.getContext("2d")!;
+  const image = ctx.createImageData(128, 128);
+  for (let i = 0; i < 128 * 128; i++) {
+    const x = Math.abs(((i % 128) + 0.5) / 64 - 1);
+    const up = 1 - (Math.floor(i / 128) + 0.5) / 128;
+    const v = 255 * Math.exp(-up * 4) * (1 - up) * (1 - x ** 6);
+    image.data.set([v, v, v, 255], i * 4);
+  }
+  ctx.putImageData(image, 0, 0);
+  const texture = new CanvasTexture(canvas);
+  texture.colorSpace = SRGBColorSpace;
+  return texture;
 }
 
 /** Shifts the texture for each instance, so repeated slats don't share identical grain. */
@@ -140,8 +161,24 @@ function buildMaterials(t: Record<string, Texture>) {
     });
   const weave = wovenHeight(0.4);
 
-  return {
+  const set = {
     ...textured,
+    bedding: fabric("bedding", "#efeae1", "#ffffff"),
+    /** Matte cabinet fronts. */
+    lacquer: new MeshStandardMaterial({ name: "lacquer", color: "#e6dfd3", roughness: 0.42 }),
+    ceramic: new MeshStandardMaterial({ name: "ceramic", color: "#f4f3f0", roughness: 0.14 }),
+    blackGlass: new MeshStandardMaterial({ name: "blackGlass", color: "#0c0d0e", roughness: 0.07 }),
+    mirror: new MeshStandardMaterial({ name: "mirror", color: "#dfe5e6", metalness: 1, roughness: 0.03 }),
+    /** Light grazing a wall from a hidden strip. Painted, because each real strip light costs 1.5 ms. */
+    warmWash: new MeshBasicMaterial({
+      name: "warmWash",
+      color: "#ffb56e",
+      map: washTexture(),
+      transparent: true,
+      opacity: 0.45,
+      blending: AdditiveBlending,
+      depthWrite: false,
+    }),
     tile: new MeshStandardMaterial({ name: "tile", map: tileTexture(), roughness: 0.28 }),
     brass: new MeshStandardMaterial({
       name: "brass",
@@ -224,10 +261,16 @@ function buildMaterials(t: Record<string, Texture>) {
       roughness: 0.3,
     }),
   };
+  // Rooms are never hazy, even when the home is seen inside the tower's outdoor scene.
+  for (const material of Object.values(set)) material.fog = false;
+  return set;
 }
 
 export type PbrMaterials = ReturnType<typeof buildMaterials>;
 let shared: PbrMaterials | undefined;
+
+/** Starts fetching textures early, before anything needs them. */
+export const preloadPbrTextures = () => useTexture.preload(Object.values(URLS));
 
 /** Suspends until textures load, then returns one shared set of materials for the whole app. */
 export function usePbrMaterials(): PbrMaterials {

@@ -47,6 +47,16 @@ Plan geometry is in meters. Plan `[x, y]` maps to world `[x, 0, y]`; Y is up. `O
 - A custom exterior model must be in meters, Y up, standing on y = 0 with the lift core at the origin.
 - **Check:** `/dev/tower?style=TERRACE&floors=60&light=NIGHT&model=/path.glb`. All parameters are optional.
 
+## Home (dollhouse)
+
+- `HomeStage` opens a home at its real position in the tower. `interior.open` runs 0 to 1: `setOpening` lifts and dissolves what is above, then melts the rest into the backdrop. Wrap every new tower or site material in `openable`, or it will stay visible.
+- `warmUp` compiles and draws each material off screen before the flight. Without it the first entry freezes for about 2 s.
+- `lib/interior/shell.ts` turns a plan into walls (three-bvh-csg), floors (earcut), doors, windows and balconies. `fitOpenings` first walls up windows that face a neighbour, and makes panes full height on glass towers.
+- `lib/interior/furniture.ts` is the catalog. Pieces are drawn with `Kit`, which merges everything into one mesh per material. Add new `assetType`s there or in `MODELS`.
+- `RoomLamps` always mounts six lamps and two downlights, used or not, so every home shares the same shaders.
+- `Wall.accents` puts oak slats, and optionally art, on part of a wall face.
+- Interior materials have `fog: false`, because the tower's haze would otherwise tint them.
+
 ## Visual direction
 
 Bright, airy luxury interiors with real contrast: fixtures and the sun light the room, never flat ambient. Keep hemisphere light at 0.45 by day and 0.25 at night.
@@ -59,8 +69,7 @@ Bright, airy luxury interiors with real contrast: fixtures and the sun light the
 
 Still to build, by milestone:
 
-- **M3 dollhouse:** an "Enter home" action in `FloorPanel`; `TrayCeiling`, baseboards and framed windows generated from the floor plan; an accent-wall field in the schema, with oak slats behind the primary bed and the living art wall; pendant cluster over dining, linear pendant over the island, wall-to-wall upholstered headboard with a linear backlight, glowing bedside lamps, art with picture lights, rugs and plants in the seed.
-- **M4 walkthrough HUD:** bottom-left "Floor • Unit" eyebrow, large serif room title, "Look around in 360°" and "Back to Floor Plan" pills; top-right champagne "Book a site visit"; right-side vertical room thumbnails.
+- **M4 walkthrough:** `TrayCeiling`, `FramedWindow` and `WindowPortal` generated for the room being visited (the dollhouse has no ceilings and uses plain glass); EMI calculator and lead webhook in the booking form. HUD: bottom-left "Floor • Unit" eyebrow, large serif room title, "Look around in 360°" and "Back to Floor Plan" pills; top-right champagne "Book a site visit"; right-side vertical room thumbnails.
 
 ## Version pins
 
@@ -72,4 +81,4 @@ Still to build, by milestone:
 
 `cacheComponents` is on: database reads call `connection()` first and sit inside `<Suspense>`.
 
-There is no login. `/studio` and write APIs must not be deployed publicly, and leads have no public read endpoint.
+There is no login. `/studio` and write APIs must not be deployed publicly, and leads have no public read endpoint. `POST /api/leads` is the only public write; it needs rate limiting before launch.

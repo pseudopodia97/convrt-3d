@@ -1,7 +1,7 @@
 import { Color, MeshPhysicalMaterial, MeshStandardMaterial } from "three";
 import { GLOW_MIN } from "@/lib/materials/pbrPresets";
 import type { FacadeStyle } from "@/types/project";
-import { floorAware } from "./towerState";
+import { floorAware, openable } from "./towerState";
 
 /**
  * Draws a furnished room behind each pane. The view ray is followed into a box the size of the
@@ -158,6 +158,9 @@ const cache = new Map<FacadeStyle, ReturnType<typeof build>>();
 /** One shared set per facade style. */
 export function towerMaterials(style: FacadeStyle) {
   let set = cache.get(style);
-  if (!set) cache.set(style, (set = build(style)));
+  if (!set) {
+    cache.set(style, (set = build(style)));
+    Object.values(set).forEach(openable);
+  }
   return set;
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useEffect, useMemo } from "react";
+import { Suspense, useCallback, useEffect, useMemo } from "react";
 import { orbitWaypoints, type CameraPose } from "@/lib/geometry/cameraPath";
 import {
   buildTowerLayout,
@@ -12,6 +12,7 @@ import { NO_FILTERS } from "@/lib/units/filterUnits";
 import { useViewerStore } from "@/store/useViewerStore";
 import type { Vec3 } from "@/types/project";
 import { getCamera } from "../cameraApi";
+import { HomeStage } from "../home/HomeStage";
 import SceneCanvas from "../SceneCanvas";
 import { CustomExterior } from "./CustomExterior";
 import { FloorHitboxes } from "./FloorHitboxes";
@@ -90,6 +91,8 @@ export default function TowerScene({ project, children }: {
     [reach, overview],
   );
 
+  const poseOfFloor = useCallback((floor: number, from: Vec3) => floorPose(layout, floor, from), [layout]);
+
   useEffect(() => {
     const { lat, northAngleDeg } = location;
     useViewerStore.getState().setSite({ lat, northAngleDeg });
@@ -100,6 +103,12 @@ export default function TowerScene({ project, children }: {
         filters: NO_FILTERS,
         showSunPath: false,
         sunInUse: false,
+        selectedUnitId: null,
+        activeRoomId: null,
+        homeOpen: false,
+        booking: null,
+        showFurniture: true,
+        showDimensions: false,
       });
   }, [location]);
 
@@ -112,21 +121,23 @@ export default function TowerScene({ project, children }: {
       shadowCenterY={layout.height * 0.4}
       towerOrbit={orbit}
     >
-      <Suspense fallback={null}>
-        {site.customExteriorGlbUrl ? (
-          <CustomExterior
-            key={site.customExteriorGlbUrl}
-            url={site.customExteriorGlbUrl}
-            layout={layout}
-            fallback={<ParametricTower layout={layout} style={site.facadeStyle} />}
-          />
-        ) : (
-          <ParametricTower layout={layout} style={site.facadeStyle} />
-        )}
-      </Suspense>
-      <SiteContext layout={layout} plotWidth={site.plotWidthM} plotDepth={site.plotDepthM} />
+      <HomeStage project={project} layout={layout} clearance={reach + 5} floorPose={poseOfFloor}>
+        <Suspense fallback={null}>
+          {site.customExteriorGlbUrl ? (
+            <CustomExterior
+              key={site.customExteriorGlbUrl}
+              url={site.customExteriorGlbUrl}
+              layout={layout}
+              fallback={<ParametricTower layout={layout} style={site.facadeStyle} />}
+            />
+          ) : (
+            <ParametricTower layout={layout} style={site.facadeStyle} />
+          )}
+        </Suspense>
+        <SiteContext layout={layout} plotWidth={site.plotWidthM} plotDepth={site.plotDepthM} />
+        <SunPath radius={reach + 14} />
+      </HomeStage>
       <FloorHitboxes layout={layout} project={project} />
-      <SunPath radius={reach + 14} />
       <FloorFlights layout={layout} overview={overview} />
       {children}
     </SceneCanvas>

@@ -1,20 +1,18 @@
 import { BufferAttribute, BufferGeometry } from "three";
 import { mergeVertices } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 
-const GRID = 36;
-
 /** Stuffed cushion facing +Z: full in the middle, pinched at the seams, with pointed corners. */
-export function pillowGeometry(width: number, height: number, thickness: number, seed = 0) {
+export function pillowGeometry(width: number, height: number, thickness: number, seed = 0, grid = 36) {
   const position: number[] = [];
   const uv: number[] = [];
   const index: number[] = [];
   for (const side of [1, -1]) {
     const base = position.length / 3;
-    for (let j = 0; j <= GRID; j++) {
-      for (let i = 0; i <= GRID; i++) {
+    for (let j = 0; j <= grid; j++) {
+      for (let i = 0; i <= grid; i++) {
         // Cosine spacing puts more vertices near the seams, where the curve is tightest.
-        const u = -Math.cos((i / GRID) * Math.PI);
-        const v = -Math.cos((j / GRID) * Math.PI);
+        const u = -Math.cos((i / grid) * Math.PI);
+        const v = -Math.cos((j / grid) * Math.PI);
         const x = (u * width * (1 - 0.09 * (1 - v * v))) / 2;
         const y = (v * height * (1 - 0.09 * (1 - u * u))) / 2;
         const fill = Math.max(0, (1 - u * u) * (1 - v * v)) ** 0.42;
@@ -26,12 +24,12 @@ export function pillowGeometry(width: number, height: number, thickness: number,
         uv.push(x, y);
       }
     }
-    for (let j = 0; j < GRID; j++) {
-      for (let i = 0; i < GRID; i++) {
-        const a = base + j * (GRID + 1) + i;
-        const [b, c, d] = [a + 1, a + GRID + 1, a + GRID + 2];
+    for (let j = 0; j < grid; j++) {
+      for (let i = 0; i < grid; i++) {
+        const a = base + j * (grid + 1) + i;
+        const [b, c, d] = [a + 1, a + grid + 1, a + grid + 2];
         // Split each square through the pillow's corners; the other way, both halves would share a face.
-        const falling = i < GRID / 2 === j < GRID / 2;
+        const falling = i < grid / 2 === j < grid / 2;
         const faces = falling ? [a, b, d, a, d, c] : [a, b, c, b, d, c];
         index.push(...(side > 0 ? faces : faces.reverse()));
       }

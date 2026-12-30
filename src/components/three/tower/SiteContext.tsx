@@ -181,7 +181,7 @@ function HazeDome() {
         side: BackSide,
         transparent: true,
         depthWrite: false,
-        uniforms: { haze: { value: new Color("#c3d6e6") }, cover: { value: 0 } },
+        uniforms: { haze: { value: new Color("#c3d6e6") }, openVeil: towerUniforms.openVeil, cover: { value: 0 } },
         vertexShader: /* glsl */ `
           varying vec3 dir;
           void main() {
@@ -190,6 +190,7 @@ function HazeDome() {
           }`,
         fragmentShader: /* glsl */ `
           uniform vec3 haze;
+          uniform float openVeil;
           uniform float cover;
           varying vec3 dir;
           void main() {
@@ -197,7 +198,7 @@ function HazeDome() {
             float low = exp(-max(up, 0.0) * 11.0);
             // Covered skies darken towards the top.
             vec3 colour = haze * mix(1.0, mix(0.4, 1.0, low), step(0.01, cover));
-            gl_FragColor = vec4(colour, max(low * 0.97, cover));
+            gl_FragColor = vec4(colour, max(low * 0.97, cover) * (1.0 - openVeil));
           }`,
       }),
     [],
@@ -252,6 +253,8 @@ export function SiteContext({ layout, plotWidth, plotDepth }: {
   useFrame(({ scene, camera }, delta) => {
     const { color, depth } = HAZE[useViewerStore.getState().lightingPreset];
     const ease = 1 - Math.exp(-Math.min(delta, 0.1) * 3.5);
+    // Set here because this sits inside a group, and only the scene itself can hold fog.
+    if (scene.fog !== haze) scene.fog = haze;
     if (scene.fog instanceof Fog) {
       scene.fog.color.lerp(color, ease);
       // Haze starts just behind the tower, so the tower itself always stays crisp.
@@ -269,7 +272,6 @@ export function SiteContext({ layout, plotWidth, plotDepth }: {
   const pond = hz - 7.5;
   return (
     <>
-      <primitive object={haze} attach="fog" />
       <HazeDome />
       <mesh material={m.ground} rotation-x={-Math.PI / 2} position-y={-0.02} receiveShadow>
         <circleGeometry args={[2200, 96]} />
