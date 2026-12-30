@@ -86,7 +86,7 @@
     {
       "bufferView": 0,
       "componentType": 5126,
-      "count": 12891,
+      "count": 5587,
       "max": [
         0.21678538620471954,
         0.9746627807617188,
@@ -102,42 +102,42 @@
     {
       "bufferView": 1,
       "componentType": 5126,
-      "count": 12891,
+      "count": 5587,
       "type": "VEC3"
     },
     {
       "bufferView": 2,
       "componentType": 5126,
-      "count": 12891,
+      "count": 5587,
       "type": "VEC2"
     },
     {
       "bufferView": 3,
-      "componentType": 5123,
-      "count": 66039,
+      "componentType": 5125,
+      "count": 27000,
       "type": "SCALAR"
     }
   ],
   "bufferViews": [
     {
       "buffer": 0,
-      "byteLength": 154692,
-      "byteOffset": 0
+      "byteOffset": 0,
+      "byteLength": 67044
     },
     {
       "buffer": 0,
-      "byteLength": 154692,
-      "byteOffset": 154692
+      "byteOffset": 67044,
+      "byteLength": 67044
     },
     {
       "buffer": 0,
-      "byteLength": 103128,
-      "byteOffset": 309384
+      "byteOffset": 134088,
+      "byteLength": 44696
     },
     {
       "buffer": 0,
-      "byteLength": 132078,
-      "byteOffset": 412512
+      "byteOffset": 178784,
+      "byteLength": 108000
     }
   ],
   "samplers": [
@@ -148,7 +148,7 @@
   ],
   "buffers": [
     {
-      "byteLength": 544592,
+      "byteLength": 286784,
       "uri": "dining_chair_02.bin"
     }
   ]

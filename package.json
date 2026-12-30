@@ -14,7 +14,7 @@
     "prestart": "npm run db:setup",
     "db:setup": "prisma migrate deploy && tsx prisma/seed.ts",
     "db:reseed": "tsx prisma/seed.ts --reset",
-    "assets": "node scripts/fetch-assets.mjs && node scripts/bake-textures.mjs"
+    "assets": "node scripts/fetch-assets.mjs && node scripts/simplify-models.mjs && node scripts/bake-textures.mjs"
   },
   "dependencies": {
     "@prisma/adapter-better-sqlite3": "7.10.1",
