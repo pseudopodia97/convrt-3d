@@ -12,6 +12,8 @@ import {
 
 /** Longest stretch of preparation per frame, in milliseconds. */
 const SLICE = 10;
+/** Longest it may take in all. On a slow machine, opening late is worse than a stutter. */
+const BUDGET = 4000;
 const nextFrame = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
 
 /**
@@ -21,20 +23,28 @@ const nextFrame = () => new Promise<void>((resolve) => requestAnimationFrame(() 
  */
 export async function warmUp(gl: WebGLRenderer, scene: Scene, camera: Camera, stage: Object3D) {
   // The effects chain draws into a half-float target, and shaders differ by target type.
+  const deadline = performance.now() + BUDGET;
   const target = new WebGLRenderTarget(4, 4, { type: HalfFloatType });
   const offScreen = <T>(work: () => T): T => {
     const before = gl.getRenderTarget();
     gl.setRenderTarget(target);
+    const { fog } = scene;
     stage.visible = true;
+    scene.fog = null; // As it will be once the home is open.
     try {
       return work();
     } finally {
       stage.visible = false;
+      scene.fog = fog;
       gl.setRenderTarget(before);
     }
   };
 
-  await offScreen(() => gl.compileAsync(scene, camera));
+  // three.js never settles this if a material goes away while it compiles.
+  await Promise.race([
+    offScreen(() => gl.compileAsync(scene, camera)),
+    new Promise((resolve) => setTimeout(resolve, BUDGET)),
+  ]);
 
   const meshes: Mesh[] = [];
   const samples = new Map<Material, Mesh>();
@@ -67,6 +77,7 @@ export async function warmUp(gl: WebGLRenderer, scene: Scene, camera: Camera, st
     started = performance.now();
   };
   for (const [material, mesh] of samples) {
+    if (performance.now() > deadline) break;
     for (const value of Object.values(material)) {
       if (!(value instanceof Texture) || !value.image) continue;
       gl.initTexture(value);

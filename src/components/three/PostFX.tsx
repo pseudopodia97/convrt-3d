@@ -14,7 +14,7 @@ import { useRef } from "react";
 import { ToneMappingMode } from "postprocessing";
 import { HalfFloatType } from "three";
 import { BLOOM_THRESHOLD } from "@/lib/materials/pbrPresets";
-import { coverAt, interior, SWAP } from "./interior";
+import { interior } from "./interior";
 
 const AO_INTENSITY = 2.2;
 const ROOM_AO_RADIUS = 0.6;
@@ -24,14 +24,11 @@ const ROOM_AO_RADIUS = 0.6;
  * Tone mapping happens here, using the renderer's `toneMappingExposure`.
  */
 export function PostFX({ aoRadius = 0.6 }: { aoRadius?: number }) {
-  const ao = useRef<{ configuration: { aoRadius: number; intensity: number } }>(null);
+  const ao = useRef<{ configuration: { aoRadius: number } }>(null);
   useFrame(() => {
     if (!ao.current) return;
     const { configuration } = ao.current;
-    // Shading follows depth, so it would draw the hidden tower on top of the blue.
-    const intensity = AO_INTENSITY * (1 - coverAt(interior.open));
-    const radius = interior.open >= SWAP ? ROOM_AO_RADIUS : aoRadius;
-    if (configuration.intensity !== intensity) configuration.intensity = intensity;
+    const radius = interior.open ? ROOM_AO_RADIUS : aoRadius;
     if (configuration.aoRadius !== radius) configuration.aoRadius = radius;
   });
   return (

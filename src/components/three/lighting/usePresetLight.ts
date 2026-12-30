@@ -19,13 +19,17 @@ const SHADOW_FRAMES = 6;
 export function usePresetLight<T extends Light>(levels: PresetLevels): RefObject<T | null> {
   const light = useRef<T>(null);
   const frame = useRef(0);
+  const lit = useRef(false);
   useFrame((_, delta) => {
     const l = light.current;
     if (!l) return;
     const { intensity, color } = levels[useViewerStore.getState().lightingPreset];
     const dt = Math.min(delta, 0.1);
-    easing.damp(l, "intensity", intensity, 0.4, dt);
-    if (color) easing.dampC(l.color, color, 0.4, dt);
+    // On at once when it first appears, then eased between presets.
+    const smooth = lit.current ? 0.4 : 0;
+    lit.current = true;
+    easing.damp(l, "intensity", intensity, smooth, dt);
+    if (color) easing.dampC(l.color, color, smooth, dt);
     const { shadow } = l as Light & { shadow?: LightShadow };
     if (l.castShadow && shadow && frame.current < SHADOW_FRAMES) {
       frame.current += 1;

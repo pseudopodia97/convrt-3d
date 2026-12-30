@@ -1,7 +1,7 @@
 "use client";
 
 import { useFrame } from "@react-three/fiber";
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, type RefObject } from "react";
 import {
   BackSide,
   BoxGeometry,
@@ -22,6 +22,7 @@ import { useViewerStore } from "@/store/useViewerStore";
 import { clump } from "./foliage";
 import { Instances } from "./Instances";
 import { siteMaterials } from "./siteMaterials";
+import { interior } from "../interior";
 import { towerUniforms } from "./towerState";
 
 const ROAD = 11;
@@ -173,7 +174,7 @@ function plan(hx: number, hz: number, layout: TowerLayout) {
 }
 
 /** Carries the haze up into the sky, so the city dissolves into it with no hard horizon. */
-function HazeDome() {
+function HazeDome({ fog }: { fog: RefObject<Fog> }) {
   const mesh = useRef<Mesh>(null);
   const material = useMemo(
     () =>
@@ -204,11 +205,11 @@ function HazeDome() {
     [],
   );
   useEffect(() => () => material.dispose(), [material]);
-  useFrame(({ scene, camera }, delta) => {
+  useFrame(({ camera }, delta) => {
     if (!mesh.current) return;
     mesh.current.position.copy(camera.position);
     const { haze, cover } = (mesh.current.material as ShaderMaterial).uniforms;
-    if (scene.fog) haze.value.copy(scene.fog.color);
+    haze.value.copy(fog.current.color);
     const wanted = HAZE[useViewerStore.getState().lightingPreset].cover;
     cover.value += (wanted - cover.value) * (1 - Math.exp(-Math.min(delta, 0.1) * 3.5));
   });
@@ -236,7 +237,7 @@ export function SiteContext({ layout, plotWidth, plotDepth }: {
     return g;
   }, [hx, hz]);
   const pondShape = useMemo(() => new CircleGeometry(4.2, 64).rotateX(-Math.PI / 2), []);
-  const haze = useMemo(() => new Fog("#c3d6e6", 200, 820), []);
+  const fog = useRef(new Fog("#c3d6e6", 200, 820));
 
   useEffect(() => {
     return () => {
@@ -254,14 +255,14 @@ export function SiteContext({ layout, plotWidth, plotDepth }: {
     const { color, depth } = HAZE[useViewerStore.getState().lightingPreset];
     const ease = 1 - Math.exp(-Math.min(delta, 0.1) * 3.5);
     // Set here because this sits inside a group, and only the scene itself can hold fog.
-    if (scene.fog !== haze) scene.fog = haze;
-    if (scene.fog instanceof Fog) {
-      scene.fog.color.lerp(color, ease);
-      // Haze starts just behind the tower, so the tower itself always stays crisp.
-      const current = scene.fog.far - scene.fog.near;
-      scene.fog.near = Math.hypot(camera.position.x, camera.position.z) + 25;
-      scene.fog.far = scene.fog.near + current + (depth - current) * ease;
-    }
+    const haze = fog.current;
+    // An opened home has none.
+    scene.fog = interior.open ? null : haze;
+    haze.color.lerp(color, ease);
+    // Haze starts just behind the tower, so the tower itself always stays crisp.
+    const current = haze.far - haze.near;
+    haze.near = Math.hypot(camera.position.x, camera.position.z) + 25;
+    haze.far = haze.near + current + (depth - current) * ease;
     if (pools.current) {
       const material = pools.current.material as MeshBasicMaterial;
       material.opacity = towerUniforms.night.value * 0.3;
@@ -272,7 +273,7 @@ export function SiteContext({ layout, plotWidth, plotDepth }: {
   const pond = hz - 7.5;
   return (
     <>
-      <HazeDome />
+      <HazeDome fog={fog} />
       <mesh material={m.ground} rotation-x={-Math.PI / 2} position-y={-0.02} receiveShadow>
         <circleGeometry args={[2200, 96]} />
       </mesh>

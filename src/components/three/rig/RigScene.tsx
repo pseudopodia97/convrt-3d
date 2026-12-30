@@ -109,7 +109,7 @@ function FadingGround() {
     texture.needsUpdate = true;
     return texture;
   }, []);
-  // The dollhouse floats on its blue backdrop, so the ground shows only in the other views.
+  // The dollhouse floats on its backdrop, so the ground shows only in the other views.
   const ground = useRef<Mesh>(null);
   useFrame(() => {
     if (ground.current) ground.current.visible = useViewerStore.getState().viewMode !== "DOLLHOUSE";

@@ -42,6 +42,7 @@ export function RoomLamps({ plan, furnished }: { plan: FloorPlanTemplate; furnis
   const lamps = useRef<(PointLight | null)[]>([]);
   const spots = useRef<(SpotLight | null)[]>([]);
   const targets = useMemo(() => Array.from({ length: SPOTS }, () => new Object3D()), []);
+  const lit = useRef(false);
   const drawn = useRef({ furnished, frames: 0 });
 
   useFrame((_, delta) => {
@@ -49,15 +50,17 @@ export function RoomLamps({ plan, furnished }: { plan: FloorPlanTemplate; furnis
     const dt = Math.min(delta, 0.1);
     const d = drawn.current;
     if (d.furnished !== furnished) drawn.current = { furnished, frames: 0 };
+    const smooth = lit.current ? 0.4 : 0;
+    lit.current = true;
     const redraw = d.frames < SHADOW_FRAMES;
     lamps.current.forEach((light, i) => {
       if (!light) return;
-      easing.damp(light, "intensity", main[i] ? (interior.walk > 0.5 ? CEILING_LAMP : LAMP)[lightingPreset] : 0, 0.4, dt);
+      easing.damp(light, "intensity", main[i] ? (interior.walk > 0.5 ? CEILING_LAMP : LAMP)[lightingPreset] : 0, smooth, dt);
       light.shadow.autoUpdate = false;
       if (redraw) light.shadow.needsUpdate = true;
     });
     spots.current.forEach((light, i) => {
-      if (light) easing.damp(light, "intensity", baths[i] ? SPOT[lightingPreset] : 0, 0.4, dt);
+      if (light) easing.damp(light, "intensity", baths[i] ? SPOT[lightingPreset] : 0, smooth, dt);
     });
     // Counted only while on screen: a hidden group's shadows are never drawn.
     if (redraw && lamps.current[0]?.parent?.parent?.parent?.visible) d.frames += 1;

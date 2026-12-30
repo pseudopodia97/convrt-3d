@@ -1,7 +1,7 @@
 /** Below this width the panels sit under the scene. From it up, they sit on its right. */
 const STACKED_BELOW = 640;
 /** Width of the open-home panel with its margins. */
-const PANEL = 388;
+const PANEL = 372;
 /** Vertical extent seen at a distance of 1: twice the tangent of half the 42° field of view. */
 const SPAN = 0.768;
 

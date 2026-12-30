@@ -49,7 +49,7 @@ Plan geometry is in meters. Plan `[x, y]` maps to world `[x, 0, y]`; Y is up. `O
 
 ## Home (dollhouse)
 
-- `HomeStage` opens a home at its real position in the tower. The camera zooms in, `interior.open` runs 0 to 1, and a solid blue sheet (`coverAt`) covers the moment at `SWAP` when the home replaces the tower. The two are never on screen together from above. Wrap every new tower or site material in `openable`.
+- `HomeStage` opens a home at its real position in the tower. The camera zooms in, then `interior.open` flips in one frame and the home replaces the tower. `dissolve` fades a still of the last frame over the top. Never make opening wait for an animation: on a slow machine it left visitors stuck. Wrap every new tower or site material in `openable`.
 - `warmUp` compiles and draws each material off screen before the flight. Without it the first entry freezes for about 2 s.
 - Two ways in, both through `enterHome`: a unit row, or a double click on a floor (`homeToOpen` picks the home). Both open the plan from above. Choosing a room there steps inside. Any flight is brought to rest with `hold` first, because building a home stalls the page for a moment.
 - `CameraRig` sets the controls per view: drag turns, right-drag or Shift-drag moves within `panArea`, scroll closes in on the pointer. A press or scroll takes over from any flight round the tower.
@@ -60,7 +60,7 @@ Plan geometry is in meters. Plan `[x, y]` maps to world `[x, 0, y]`; Y is up. `O
 - `lib/interior/furniture.ts` is the catalog. Pieces are drawn with `Kit`, which merges everything into one mesh per material. Add new `assetType`s there or in `MODELS`.
 - `RoomLamps` always mounts five lamps, two downlights and two area lights, used or not, so every home shares the same shaders.
 - `Wall.accents` puts oak slats, and optionally art, on part of a wall face.
-- Interior materials have `fog: false`, because the tower's haze would otherwise tint them.
+- Fog is off while a home is open. Interior materials also have `fog: false`.
 
 ## Walking inside
 
@@ -74,7 +74,7 @@ Plan geometry is in meters. Plan `[x, y]` maps to world `[x, 0, y]`; Y is up. `O
 
 Bright, airy luxury interiors with real contrast: fixtures and the sun light the room, never flat ambient. Keep hemisphere light at 0.45 by day and 0.25 at night.
 
-- **Tone:** AgX at exposure 1.1 plus a light grade, all in `PostFX.tsx`. `DollhouseBackdrop` colours are solved for that exact chain, so solve them again if it changes.
+- **Tone:** AgX at exposure 1.1 plus a light grade, all in `PostFX.tsx`. `DollhouseBackdrop` has one gradient per time of day, solved for that exact chain, so solve them again if it changes.
 - **Palette:** alabaster walls `#f3efe8`, light oak `#c89f76`, honed limestone floors `#ebe7e0`, slate-blue accents `#4a667a`, dark bronze frames, brass fittings. Use `pbrPresets.ts`; don't add one-off colours.
 - **Sun:** Day is 16:00 and Golden Hour 17:12, so both light west-facing windows.
 - **Check:** `/dev/rig/compare` shows all three presets live.

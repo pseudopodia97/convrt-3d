@@ -19,7 +19,7 @@ import {
 import { HDRLoader } from "three/examples/jsm/loaders/HDRLoader.js";
 import { sunPosition, type LightingPreset } from "@/lib/geometry/sunPosition";
 import { useViewerStore, type ViewMode } from "@/store/useViewerStore";
-import { interior, SWAP } from "./interior";
+import { interior } from "./interior";
 
 interface HdriPreset {
   url: string;
@@ -128,7 +128,7 @@ function HdriSource({ preset, onReady }: { preset: LightingPreset; onReady: (h: 
 /** Which light levels apply. In a tower scene they change with what is shown, not at take-off. */
 function lightingMode(viewMode: ViewMode): ViewMode {
   if (!interior.staged) return viewMode;
-  if (interior.open < SWAP) return "TOWER";
+  if (!interior.open) return "TOWER";
   return interior.walk > 0.5 ? "ROOM" : "DOLLHOUSE";
 }
 
@@ -171,12 +171,14 @@ export function SceneEnvironment({ shadowRadius = 12, shadowCenterY = 0 }: Scene
     const { direction, elevationDeg } = sunPosition({ ...site, hour: l.hour });
 
     const sunLevel = { TOWER: OUTDOOR_SUN[lightingPreset], DOLLHOUSE: OPEN_ROOF_SUN, ROOM: 1 }[viewMode];
-    easing.damp(l, "roof", sunLevel, 0.5, dt);
-    easing.damp(l, "sky", viewMode === "TOWER" ? OUTDOOR_SKY[lightingPreset] : interior.walk > 0.5 ? CEILING_SKY[lightingPreset] : 1, 0.5, dt);
+    // The home is lit from its first frame; everything else fades.
+    const smooth = interior.open === l.inside ? 0.5 : 0;
+    easing.damp(l, "roof", sunLevel, smooth, dt);
+    easing.damp(l, "sky", viewMode === "TOWER" ? OUTDOOR_SKY[lightingPreset] : interior.walk > 0.5 ? CEILING_SKY[lightingPreset] : 1, smooth, dt);
     if (sun.current) {
       const high = MathUtils.smoothstep(elevationDeg, 4, 35);
       // Shadows cover the whole tower, or closely fit the home that has been opened.
-      const inside = interior.open >= SWAP;
+      const inside = interior.open;
       if (inside !== l.inside) {
         l.inside = inside;
         const { shadow } = sun.current;
@@ -230,7 +232,7 @@ export function SceneEnvironment({ shadowRadius = 12, shadowCenterY = 0 }: Scene
       scene.backgroundIntensity = background * l.fade;
       if (fillLight.current) {
         const level = viewMode === "TOWER" ? OUTDOOR_FILL[lightingPreset] : fill;
-        easing.damp(fillLight.current, "intensity", level, 0.4, dt);
+        easing.damp(fillLight.current, "intensity", level, smooth, dt);
       }
       scene.backgroundBlurriness = blur;
       // Turn the HDRI so its sun shares the directional light's bearing.

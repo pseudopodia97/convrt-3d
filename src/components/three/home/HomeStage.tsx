@@ -12,16 +12,17 @@ import { buildWalkGrid, type WalkGrid } from "@/lib/geometry/walkGrid";
 import { useViewerStore } from "@/store/useViewerStore";
 import type { FloorPlanTemplate, Vec2, Vec3 } from "@/types/project";
 import { getCamera } from "../cameraApi";
-import { interior, SWAP } from "../interior";
+import { dissolve } from "../dissolve";
+import { interior } from "../interior";
 import { setOpening, towerUniforms } from "../tower/towerState";
 import { Home, preloadHomes } from "./Home";
 import { EYE, walkTo } from "./Walker";
 import { warmUp } from "./warmUp";
 
-/** Meters from the end of the flight at which the tower starts to fade. */
-const NEARLY = 45;
-/** Seconds for the tower to fade to blue and the home to appear out of it, or the reverse. */
-const SWITCH = 2;
+/** Meters from the end of the flight at which the home takes the tower's place. */
+const NEARLY = 8;
+/** From further away than this, the flight in glides over its last stretch. */
+const FAR = 45;
 /** Camera height above the home, as an angle from the horizon. */
 const PITCH = 0.96;
 
@@ -80,7 +81,7 @@ const poseIn = (place: HomePlace, at: Vec2, lookAt: Vec3): CameraPose => ({
   target: homeToWorld(place, lookAt),
 });
 
-/** With reduced motion, the tower switches in one step while the camera's fade has the screen dark. */
+/** With reduced motion, the roof switches in one step while the camera's fade has the screen dark. */
 function openingTiming(duration: number, delay = 0): gsap.TweenVars {
   return window.matchMedia("(prefers-reduced-motion: reduce)").matches
     ? { duration: 0.01, delay: 0.18 }
@@ -100,7 +101,7 @@ interface HomeStageProps {
 
 /**
  * Opens a home inside the tower. The home is built at its real position, compiled while still
- * hidden. The camera zooms towards the floor, the tower fades to blue, and the home appears alone.
+ * hidden. The camera zooms towards the floor, and the view dissolves into the home on its own.
  */
 export function HomeStage({ project, layout, children, clearance, floorPose }: HomeStageProps) {
   // Stays set after leaving, until the tower has closed again. A new object for every visit.
@@ -118,12 +119,14 @@ export function HomeStage({ project, layout, children, clearance, floorPose }: H
   const outdoors = useRef<Group>(null);
   const group = useRef<Group>(null);
   const get = useThree((s) => s.get);
-  const tween = useRef<gsap.core.Tween | null>(null);
   const roof = useRef<gsap.core.Tween | null>(null);
   /** Coming down into a room: the ceiling closes once the camera is under it. */
   const landing = useRef(false);
-  /** Where a flight to a home ends, until it is close enough for the tower to fade. */
+  /** Where a flight to a home ends, until it is close enough for the home to appear. */
   const nearing = useRef<Vec3 | null>(null);
+
+  /** Changes the tower for the home, or back, once the current frame is drawn. */
+  const swap = useRef<(() => void) | null>(null);
 
   const onReady = useCallback(() => {
     if (!shown) return;
@@ -141,18 +144,19 @@ export function HomeStage({ project, layout, children, clearance, floorPose }: H
     landing.current = false;
     interior.walk = 0;
 
-    void warmUp(gl, scene, camera, stage).then(() => {
+    const prepared = warmUp(gl, scene, camera, stage).catch((error) => console.warn("Home not warmed up.", error));
+    void prepared.then(() => {
       const state = useViewerStore.getState();
       const api = getCamera();
       if (state.selectedUnitId !== shown.unit.unitId || !api || group.current !== stage) return;
       const from = api.position();
       const to = homePose(place);
-      // Zooms in on the floor first. The tower only fades once the camera is nearly there.
+      // Zooms in on the floor first. The home only appears once the camera is nearly there.
       api.fly({
         to,
         mode: "DOLLHOUSE",
         look: "target",
-        arrive: Math.hypot(from[0] - to.position[0], from[2] - to.position[2]) > NEARLY,
+        arrive: Math.hypot(from[0] - to.position[0], from[2] - to.position[2]) > FAR,
         waypoints: orbitWaypoints(from, to.position, clearance),
       });
       nearing.current = to.position;
@@ -169,50 +173,35 @@ export function HomeStage({ project, layout, children, clearance, floorPose }: H
           api.hold(() => {
             if (useViewerStore.getState().selectedUnitId === unitId) setVisit({ unitId });
           });
-        if (s.selectedUnitId && s.selectedUnitId !== before.selectedUnitId) {
-          // While the last home is still closing, `onComplete` below opens the next one.
-          if (interior.open === 0) enter(s.selectedUnitId);
-        } else if (before.selectedUnitId && !s.selectedUnitId) {
-          tween.current?.kill();
+        if (s.selectedUnitId !== before.selectedUnitId) {
           roof.current?.kill();
           landing.current = false;
           nearing.current = null;
-          if (interior.open === 0) {
+          swap.current = null;
+          if (interior.open && shown) {
+            const { unit, place } = shown;
+            swap.current = () => {
+              interior.open = false;
+              interior.walk = 0;
+              setVisit(null);
+              // Pulls back from just outside the home's floor, wherever the camera was.
+              const to = floorPose(unit.floor, homePose(place).position);
+              const [x, y, z] = to.position;
+              const near: CameraPose = { position: [x * 0.8, y - 3, z * 0.8], target: to.target };
+              api.fly({ from: near, to, mode: "TOWER", look: "target" });
+              const next = useViewerStore.getState().selectedUnitId;
+              if (next) enter(next);
+            };
+          } else if (s.selectedUnitId) {
+            enter(s.selectedUnitId);
+          } else {
             setVisit(null);
             // Left before the home was ready, with the camera stopped on its way to the floor.
             if (s.selectedFloor === null) return;
             const from = api.position();
             const to = floorPose(s.selectedFloor, from);
             api.fly({ to, mode: "TOWER", look: "target", waypoints: orbitWaypoints(from, to.position, clearance) });
-            return;
           }
-          const floor = shown?.unit.floor ?? 1;
-          const closed = () => {
-            setVisit(null);
-            const next = useViewerStore.getState().selectedUnitId;
-            if (next) enter(next);
-          };
-          if (interior.walk > 0.5) {
-            // From inside a room the view fades to blue, then opens on the tower from outside.
-            useViewerStore.getState().setTransitioning(true);
-            tween.current = gsap.to(interior, {
-              open: SWAP - 0.01,
-              ...openingTiming(SWITCH * 0.4),
-              onComplete: () => {
-                interior.walk = 0;
-                const to = floorPose(floor, homePose(shown!.place).position);
-                const [x, y, z] = to.position;
-                const near: CameraPose = { position: [x * 0.8, y - 3, z * 0.8], target: to.target };
-                api.fly({ from: near, to, mode: "TOWER", look: "target" });
-                tween.current = gsap.to(interior, { open: 0, ...openingTiming(SWITCH * 0.5), onComplete: closed });
-              },
-            });
-            return;
-          }
-          const from = api.position();
-          const to = floorPose(floor, from);
-          api.fly({ to, mode: "TOWER", look: "target", waypoints: orbitWaypoints(from, to.position, clearance) });
-          tween.current = gsap.to(interior, { open: 0, walk: 0, ...openingTiming(SWITCH), onComplete: closed });
         } else if (shown && s.selectedUnitId && s.homeOpen && s.homeView !== before.homeView) {
           roof.current?.kill();
           landing.current = s.homeView === "WALK";
@@ -239,10 +228,9 @@ export function HomeStage({ project, layout, children, clearance, floorPose }: H
   useEffect(() => {
     interior.staged = true;
     return () => {
-      tween.current?.kill();
       roof.current?.kill();
-      interior.open = interior.walk = 0;
-      interior.indoors = interior.staged = false;
+      interior.walk = 0;
+      interior.open = interior.indoors = interior.staged = false;
       towerUniforms.openGain.value = 1;
       setOpening(false, 0, 0, 0, 1);
     };
@@ -287,7 +275,7 @@ export function HomeStage({ project, layout, children, clearance, floorPose }: H
     const box = towerUniforms.openBox.value;
     const { y: level } = interior.centre;
     interior.indoors =
-      open > 0 && x > box.x && x < box.y && z > box.z && z < box.w && y > level && y < level + layout.floorHeight;
+      open && x > box.x && x < box.y && z > box.z && z < box.w && y > level && y < level + layout.floorHeight;
     if (landing.current && y < level + 2.4) {
       landing.current = false;
       roof.current = gsap.to(interior, { walk: 1, duration: 0.9, ease: "sine.out" });
@@ -298,12 +286,11 @@ export function HomeStage({ project, layout, children, clearance, floorPose }: H
       const { isTransitioning } = useViewerStore.getState();
       if (!isTransitioning || Math.hypot(x - end[0], y - end[1], z - end[2]) < NEARLY) {
         nearing.current = null;
-        tween.current?.kill();
-        tween.current = gsap.to(interior, {
-          open: 1,
-          ...openingTiming(SWITCH),
-          onComplete: () => useViewerStore.getState().setHomeOpen(true),
-        });
+        swap.current = () => {
+          interior.open = true;
+          if (group.current) group.current.visible = true;
+          useViewerStore.getState().setHomeOpen(true);
+        };
       }
     }
 
@@ -318,14 +305,13 @@ export function HomeStage({ project, layout, children, clearance, floorPose }: H
     const gain = towerUniforms.openGain;
     gain.value = MathUtils.lerp(gain.value, wide ? VIEW_GAIN : 1, ease);
 
-    const home = open >= SWAP;
-    setOpening(home, interior.walk, level, layout.floorHeight, gl.domElement.height);
-    if (group.current) group.current.visible = home;
+    setOpening(open, interior.walk, level, layout.floorHeight, gl.domElement.height);
+    if (group.current) group.current.visible = open;
     const world = outdoors.current;
     if (!world) return;
-    world.visible = !home || interior.walk > 0;
+    world.visible = !open || interior.walk > 0;
     // The floors above would otherwise keep the home in their shade.
-    const casts = !home;
+    const casts = !open;
     if (casts !== casting.current) {
       casting.current = casts;
       world.traverse((o) => {
@@ -335,6 +321,18 @@ export function HomeStage({ project, layout, children, clearance, floorPose }: H
       });
     }
   });
+
+  // Runs after the frame is drawn, which is when it can still be copied.
+  useFrame(({ gl }) => {
+    const change = swap.current;
+    if (!change) return;
+    swap.current = null;
+    try {
+      dissolve(gl.domElement);
+    } finally {
+      change();
+    }
+  }, 2);
 
   return (
     <>

@@ -1,4 +1,4 @@
-import { BACKDROP_BOTTOM, BACKDROP_TOP } from "../DollhouseBackdrop";
+import { backdropUniforms } from "../DollhouseBackdrop";
 import { lightsExcept } from "@/lib/materials/withoutLights";
 import { DataTexture, NearestFilter, RGBAFormat, UnsignedByteType, Vector2, Vector4, AdditiveBlending, type Material } from "three";
 
@@ -32,6 +32,7 @@ export const towerUniforms = {
   /** Blends everything left into the dollhouse backdrop. */
   openVeil: { value: 0 },
   viewHeight: { value: 1 },
+  ...backdropUniforms,
 };
 
 const current = {
@@ -144,15 +145,12 @@ export function floorAware<M extends Material>(material: M, emissive = "", decla
   return material;
 }
 
-const vec3 = (v: { x: number; y: number; z: number }) =>
-  `vec3(${[v.x, v.y, v.z].map((n) => n.toFixed(5)).join(", ")})`;
-
 /** Sun and sky only. An opened home's lamps can't reach outdoors, but would cost every pixel there. */
 const DAYLIGHT_ONLY = lightsExcept("POINT", "SPOT", "RECT_AREA");
 
 /**
  * Lets a tower or site material take part in opening a home: the home's own facade is cut away
- * cleanly, and the rest can melt into the blue backdrop. Apply it last, after other patches.
+ * cleanly, and the rest can melt into the backdrop. Apply it last, after other patches.
  */
 export function openable<M extends Material>(material: M): M {
   const patch = material.onBeforeCompile;
@@ -160,7 +158,7 @@ export function openable<M extends Material>(material: M): M {
   const veil =
     material.blending === AdditiveBlending
       ? "gl_FragColor.rgb *= (1.0 - openVeil) * openGain;"
-      : `gl_FragColor.rgb = mix(gl_FragColor.rgb * openGain, mix(${vec3(BACKDROP_BOTTOM)}, ${vec3(BACKDROP_TOP)}, smoothstep(0.0, 1.0, gl_FragCoord.y / viewHeight)), openVeil);`;
+      : /* glsl */ `gl_FragColor.rgb = mix(gl_FragColor.rgb * openGain, mix(backdropBottom, backdropTop, smoothstep(0.0, 1.0, gl_FragCoord.y / viewHeight)), openVeil);`;
   material.onBeforeCompile = (shader, renderer) => {
     patch.call(material, shader, renderer);
     Object.assign(shader.uniforms, towerUniforms);
@@ -194,6 +192,8 @@ export function openable<M extends Material>(material: M): M {
         uniform float openVeil;
         uniform float openGain;
         uniform float viewHeight;
+        uniform vec3 backdropTop;
+        uniform vec3 backdropBottom;
         varying float vOpens;`,
       )
       .replace(
@@ -213,7 +213,7 @@ export function openable<M extends Material>(material: M): M {
 }
 
 /**
- * While a home stands open, everything outdoors is blue (`walk` 0) or the view from inside it
+ * While a home stands open, everything outdoors is backdrop (`walk` 0) or the view from inside it
  * (`walk` 1). The home's own piece of facade is always cut out, and what is above it stays out
  * until the camera is under the ceiling.
  */

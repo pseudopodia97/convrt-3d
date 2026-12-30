@@ -43,7 +43,7 @@ export function UnitInspector({ project }: { project: TowerProject }) {
   return (
     <section
       aria-label={`Home ${unit.unitId}`}
-      className="glass pointer-events-auto flex max-h-[46dvh] w-full max-w-full flex-col self-end rounded-2xl sm:max-h-full sm:w-88 short:overflow-y-auto"
+      className="glass pointer-events-auto flex max-h-[46dvh] w-full flex-col rounded-2xl sm:fixed sm:right-4 sm:top-36 sm:max-h-[calc(100dvh-15.5rem)] sm:w-[340px] sm:max-w-[90vw] min-[50rem]:top-20 min-[50rem]:max-h-[calc(100dvh-11.5rem)] lg:max-h-[calc(100dvh-6rem)] short:top-20 short:max-h-[calc(100dvh-6rem)] short:overflow-y-auto"
     >
       <div className="border-b border-line p-4 sm:p-5">
         <button

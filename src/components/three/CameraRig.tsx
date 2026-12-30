@@ -17,6 +17,9 @@ import { registerCamera, type FlightRequest } from "./cameraApi";
 import { interior } from "./interior";
 
 const { ACTION } = CameraControlsImpl;
+// By default a frame over half a second counts as 33 ms, so on a slow machine flights never end.
+gsap.ticker.lagSmoothing(500, 200);
+
 /** How far the view may be moved sideways off the tower's axis. */
 const TOWER_PAN = 10;
 
@@ -41,6 +44,9 @@ interface Flight {
   free: boolean;
   /** Being eased to a stop. */
   held?: gsap.core.Tween;
+  onStill?: () => void;
+  /** The flight ends by this time whatever happens, so the controls always come back. */
+  deadline: number;
 }
 
 /** Quick over the distance, then slow: covers the last twentieth in a third of the time. */
@@ -166,9 +172,11 @@ export function CameraRig({ initialPose, initialMode, towerOrbit }: CameraRigPro
 
     const fly = ({ to, mode, from: start, waypoints = [], look, longest, arrive, cut, free = false }: FlightRequest) => {
       const from = start ?? currentPose();
+      const waiting = flight.current?.onStill;
       const interrupted = !start && flight.current !== null && !flight.current.held;
       drop();
       fade?.kill();
+      waiting?.();
       c.enabled = false;
       setTransitioning(true);
       setNear(Math.min(NEAR[mode], NEAR[useViewerStore.getState().viewMode]));
@@ -189,6 +197,7 @@ export function CameraRig({ initialPose, initialMode, towerOrbit }: CameraRigPro
       const progress = { t: 0 };
       // A redirected flight is already moving, so it skips the slow start.
       const ease = arrive ? arriving : gsap.parseEase(interrupted ? "sine.out" : "sine.inOut");
+      const duration = flightDuration(path, ease, longest, free ? WALK_TURN : undefined);
       flight.current = {
         path,
         mode,
@@ -197,9 +206,10 @@ export function CameraRig({ initialPose, initialMode, towerOrbit }: CameraRigPro
         free,
         tween: gsap.to(progress, {
           t: 1,
-          duration: flightDuration(path, ease, longest, free ? WALK_TURN : undefined),
+          duration,
           ease,
         }),
+        deadline: performance.now() + duration * 2000 + 1000,
       };
     };
 
@@ -207,13 +217,25 @@ export function CameraRig({ initialPose, initialMode, towerOrbit }: CameraRigPro
       const f = flight.current;
       if (!f) return onStill();
       f.held?.kill();
-      f.held = gsap.to(f.tween, { timeScale: 0, duration: HOLD, ease: "none", onComplete: onStill });
+      f.onStill = onStill;
+      const stopped = () => {
+        // Hands the camera back while the caller works, however long that takes.
+        if (flight.current === f) {
+          const pose = currentPose();
+          drop();
+          settle(pose, f.mode);
+          onStill();
+        }
+      };
+      f.held = gsap.to(f.tween, { timeScale: 0, duration: HOLD, ease: "none", onComplete: stopped });
     };
 
-    // Pressing or scrolling during a flight round the tower, or a walk, hands the camera straight back.
+    // Pressing or scrolling hands the camera straight back, except on the way in or out of a home.
     const takeOver = () => {
       const f = flight.current;
-      if (!f || f.held || !(f.free || (f.mode === "TOWER" && interior.open === 0))) return;
+      if (!f || f.held) return;
+      const above = f.mode === "DOLLHOUSE" && interior.open && interior.walk === 0;
+      if (!f.free && !above && !(f.mode === "TOWER" && !interior.open)) return;
       const pose = currentPose();
       drop();
       settle(pose, f.mode);
@@ -254,9 +276,12 @@ export function CameraRig({ initialPose, initialMode, towerOrbit }: CameraRigPro
     const f = flight.current;
     const c = controls.current;
     if (!f || !c) return;
-    if (f.progress.t >= 1) {
+    if (f.progress.t >= 1 || performance.now() > f.deadline) {
+      f.held?.kill();
+      f.tween.kill();
       flight.current = null;
       settleRef.current(f.to, f.mode);
+      f.onStill?.();
       return;
     }
     const { position: p, direction: d } = scratch.current;
