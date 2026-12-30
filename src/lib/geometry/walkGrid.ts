@@ -1,5 +1,5 @@
 import type { FloorPlanTemplate, Opening, RoomDefinition, Vec2, Wall } from "@/types/project";
-import { doorSwing, onWall, passage, SLIDING, wallLength } from "./homePlacement";
+import { doorSwing, isIndoors, onWall, passage, SLIDING, wallLength } from "./homePlacement";
 import { pointInPolygon } from "./polygon";
 
 const CELL = 0.1;
@@ -228,4 +228,30 @@ export function buildWalkGrid(plan: FloorPlanTemplate, openings: Opening[]): Wal
       return tries.find((p) => free(p)) ?? [x, y];
     },
   };
+}
+
+/** The balcony doorway a visitor flies in through. */
+export interface BalconyDoor {
+  /** Middle of the open panel. */
+  gap: Vec2;
+  /** Unit vector pointing out of the home. */
+  out: Vec2;
+}
+
+export function balconyDoor(plan: FloorPlanTemplate, openings: Opening[]): BalconyDoor | null {
+  const onBalcony = (p: Vec2) => plan.rooms.some((r) => r.roomType === "BALCONY" && pointInPolygon(p, r.polygon));
+  const wide = openings.filter((o) => o.type === "DOOR" && o.width >= SLIDING).sort((a, b) => b.width - a.width);
+  for (const o of wide) {
+    const wall = plan.walls.find((w) => w.id === o.wallId);
+    if (!wall) continue;
+    const [from, to] = passage(o);
+    const gap = onWall(wall, (from + to) / 2);
+    for (const side of [1, -1]) {
+      const beside = onWall(wall, (from + to) / 2, side * 0.4);
+      const inside = onWall(wall, (from + to) / 2, side * -0.4);
+      if (!onBalcony(beside) || !isIndoors(plan, inside)) continue;
+      return { gap, out: [(beside[0] - gap[0]) / 0.4, (beside[1] - gap[1]) / 0.4] };
+    }
+  }
+  return null;
 }

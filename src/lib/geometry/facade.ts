@@ -1,4 +1,4 @@
-import type { FacadeStyle } from "@/types/project";
+import type { FacadeStyle, Vec2 } from "@/types/project";
 import {
   floorLevel,
   PODIUM_HEIGHT,
@@ -92,6 +92,15 @@ function addGlazing(f: Facade, e: FacadeEdge, from: number, to: number, y0: numb
   });
 }
 
+/** Full-height fins at both ends of its front frame each balcony as a bay of its own. */
+function addFins(f: Facade, rails: FacadeEdge[], angle: number, level: number, top: number, floor: number) {
+  const front = rails.find((r) => r.angle === angle);
+  if (!front) return;
+  for (const at of [0.06, front.length - 0.06]) {
+    f.fins.push(onEdge(front, at - 0.04, at + 0.04, level, top, 0.32, -0.16, floor));
+  }
+}
+
 function addFloor(f: Facade, plate: FloorPlate, style: FacadeStyle, level: number, height: number, floor: number) {
   const top = level + height - SLAB;
   const overhang = style === "MODERN_CONCRETE" ? 0.18 : 0.5;
@@ -135,10 +144,7 @@ function addFloor(f: Facade, plate: FloorPlate, style: FacadeStyle, level: numbe
     for (const rail of b.rails) addRail(f, rail, level, floor);
     const front = b.rails.find((r) => r.angle === plate.homes[b.home].angle);
     if (!front) continue;
-    // Full-height fins at both ends frame each balcony as a bay of its own.
-    for (const at of [0.06, front.length - 0.06]) {
-      f.fins.push(onEdge(front, at - 0.04, at + 0.04, level, top, 0.32, -0.16, floor));
-    }
+    addFins(f, b.rails, front.angle, level, top, floor);
     const lamps = Math.max(2, Math.round(front.length / 1.8));
     for (let i = 0; i < lamps; i++) {
       const at = ((i + 0.5) / lamps) * front.length;
@@ -207,21 +213,75 @@ function addCrown(f: Facade, layout: TowerLayout) {
   }
 }
 
+const emptyFacade = (): Facade => ({
+  glass: [],
+  slabs: [],
+  balconySlabs: [],
+  walls: [],
+  frames: [],
+  railGlass: [],
+  railCaps: [],
+  uplights: [],
+  strips: [],
+  fins: [],
+  planters: [],
+});
+
+/** An opening in a home's walls, between two points in the world. */
+export interface WorldOpening {
+  a: Vec2;
+  b: Vec2;
+  sill: number;
+  height: number;
+}
+
+/** How far the skin stands off the tower's edge, clear of the home's own walls. */
+const CLAD = 0.2;
+
+/**
+ * The tower's own skin for an opened home, which would otherwise show bare walls among its
+ * neighbours. It covers everything but the home's real doors and windows.
+ */
+export function cladHome(layout: TowerLayout, floor: number, centre: Vec2, style: FacadeStyle, openings: WorldOpening[]): Facade {
+  const f = emptyFacade();
+  const plate = layout.plates[layout.plateOfFloor[floor - 1]];
+  const index = plate.homes.findIndex(
+    ({ rect: r }) => Math.hypot((r.x0 + r.x1) / 2 - centre[0], (r.z0 + r.z1) / 2 - centre[1]) < 0.1,
+  );
+  const level = floorLevel(layout, floor);
+  const top = level + layout.floorHeight - SLAB;
+  const id = floor * 16 + index;
+  for (const flush of plate.edges.filter((e) => e.home === index)) {
+    const e = { ...flush, a: pointOn(flush, 0, CLAD), b: pointOn(flush, flush.length, CLAD) };
+    const skin = (from: number, to: number, y0: number, y1: number) => {
+      if (to - from < 0.1 || y1 - y0 < 0.1) return;
+      if (style === "MODERN_CONCRETE") f.walls.push(onEdge(e, from, to, y0, y1, 0.04, -0.06, floor));
+      else addGlazing(f, e, from, to, y0, y1, floor, id);
+    };
+    const [ux, uz] = [(flush.b[0] - flush.a[0]) / flush.length, (flush.b[1] - flush.a[1]) / flush.length];
+    const along = ([x, z]: Vec2) => (x - flush.a[0]) * ux + (z - flush.a[1]) * uz;
+    const isOn = ([x, z]: Vec2) => Math.abs((x - flush.a[0]) * uz - (z - flush.a[1]) * ux) < 0.25;
+    let at = 0;
+    openings
+      .filter((o) => isOn(o.a) && isOn(o.b))
+      .map((o) => ({ ...o, from: Math.min(along(o.a), along(o.b)), to: Math.max(along(o.a), along(o.b)) }))
+      .filter((o) => o.to > 0 && o.from < flush.length)
+      .sort((p, q) => p.from - q.from)
+      .forEach((o) => {
+        skin(at, o.from, level, top);
+        skin(o.from, o.to, level, level + o.sill);
+        skin(o.from, o.to, level + o.sill + o.height, top);
+        at = o.to;
+      });
+    skin(at, flush.length, level, top);
+  }
+  for (const b of plate.balconies.filter((balcony) => balcony.home === index)) addFins(f, b.rails, plate.homes[index].angle, level, top, floor);
+  return f;
+}
+
 /** Every repeated piece of the tower, ready to draw as instances. */
 export function buildFacade(layout: TowerLayout, style: FacadeStyle): Facade {
-  const f: Facade = {
-    glass: [],
-    slabs: [],
-    balconySlabs: [],
-    walls: [],
-    frames: [],
-    railGlass: [],
-    railCaps: [],
-    uplights: [],
-    strips: [],
-    fins: [],
-    planters: [],
-  };
+  const f = emptyFacade();
 
   // Lobby: tall glass set back under the first floor, so the tower appears to float.
   const ground = layout.plates[layout.plateOfFloor[0]];

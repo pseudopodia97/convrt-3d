@@ -50,8 +50,9 @@ Plan geometry is in meters. Plan `[x, y]` maps to world `[x, 0, y]`; Y is up. `O
 ## Home (dollhouse)
 
 - `HomeStage` opens a home at its real position in the tower. The camera zooms in, then `interior.open` flips in one frame and the home replaces the tower. `dissolve` fades a still of the last frame over the top. Never make opening wait for an animation: on a slow machine it left visitors stuck. Wrap every new tower or site material in `openable`.
+- `cladHome` wraps an opened home in the tower's own facade, around its real windows, so it matches its neighbours from outside. `interior.close` switches light, shadows and haze from the tower to the home.
 - `warmUp` compiles and draws each material off screen before the flight. Without it the first entry freezes for about 2 s.
-- Two ways in, both through `enterHome`: a unit row, or a double click on a floor (`homeToOpen` picks the home). Both open the plan from above. Choosing a room there steps inside. Any flight is brought to rest with `hold` first, because building a home stalls the page for a moment.
+- Two ways in, both through `enterHome`: a unit row, or a double click on a floor (`homeToOpen` picks the home). A row opens the plan from above. A double click flies in through the balcony door to eye level, with the home standing in the tower from the start and no fade. Any flight is brought to rest with `hold` first, because building a home stalls the page for a moment.
 - `CameraRig` sets the controls per view: drag turns, right-drag or Shift-drag moves within `panArea`, scroll closes in on the pointer. A press or scroll takes over from any flight round the tower.
 - Test clicks with hovering, a few pixels of wobble and 100 to 500 ms gaps. Instant scripted clicks hide real problems.
 - `lib/geometry/framing.ts` places the camera by the space the inspector leaves clear. Change `PANEL` there if the inspector's width changes.
@@ -60,7 +61,7 @@ Plan geometry is in meters. Plan `[x, y]` maps to world `[x, 0, y]`; Y is up. `O
 - `lib/interior/furniture.ts` is the catalog. Pieces are drawn with `Kit`, which merges everything into one mesh per material. Add new `assetType`s there or in `MODELS`.
 - `RoomLamps` always mounts five lamps, two downlights and two area lights, used or not, so every home shares the same shaders.
 - `Wall.accents` puts oak slats, and optionally art, on part of a wall face.
-- Fog is off while a home is open. Interior materials also have `fog: false`.
+- Fog is pushed out of reach in the plan and indoors. Don't set `scene.fog` to null: it recompiles every material. Interior materials also have `fog: false`.
 
 ## Walking inside
 

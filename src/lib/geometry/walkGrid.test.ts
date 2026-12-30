@@ -4,7 +4,7 @@ import { flagshipProject } from "@/lib/seed/flagshipProject";
 import type { Vec2, Vec3 } from "@/types/project";
 import { buildCameraPath } from "./cameraPath";
 import { homeToWorld, worldToHome } from "./homePlacement";
-import { buildWalkGrid } from "./walkGrid";
+import { balconyDoor, buildWalkGrid } from "./walkGrid";
 
 describe.each(flagshipProject.floorPlanTemplates)("walking through $name", (plan) => {
   const grid = buildWalkGrid(plan, plan.openings);
@@ -54,6 +54,12 @@ describe.each(flagshipProject.floorPlanTemplates)("walking through $name", (plan
     let at = balcony.at;
     for (let i = 0; i < 200; i++) at = grid.step(at, [0, 0.05]);
     expect(grid.roomAt(at)?.roomType).toBe("BALCONY");
+  });
+
+  it("finds the balcony door, open to walk through and facing out", () => {
+    const door = balconyDoor(plan, plan.openings)!;
+    expect(grid.free(door.gap)).toBe(true);
+    expect(door.out[1]).toBeCloseTo(1);
   });
 });
 

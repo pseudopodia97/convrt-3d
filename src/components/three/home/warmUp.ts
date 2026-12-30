@@ -28,14 +28,11 @@ export async function warmUp(gl: WebGLRenderer, scene: Scene, camera: Camera, st
   const offScreen = <T>(work: () => T): T => {
     const before = gl.getRenderTarget();
     gl.setRenderTarget(target);
-    const { fog } = scene;
     stage.visible = true;
-    scene.fog = null; // As it will be once the home is open.
     try {
       return work();
     } finally {
       stage.visible = false;
-      scene.fog = fog;
       gl.setRenderTarget(before);
     }
   };

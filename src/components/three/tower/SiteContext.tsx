@@ -237,6 +237,7 @@ export function SiteContext({ layout, plotWidth, plotDepth }: {
     return g;
   }, [hx, hz]);
   const pondShape = useMemo(() => new CircleGeometry(4.2, 64).rotateX(-Math.PI / 2), []);
+  const range = useRef(620);
   const fog = useRef(new Fog("#c3d6e6", 200, 820));
 
   useEffect(() => {
@@ -256,13 +257,13 @@ export function SiteContext({ layout, plotWidth, plotDepth }: {
     const ease = 1 - Math.exp(-Math.min(delta, 0.1) * 3.5);
     // Set here because this sits inside a group, and only the scene itself can hold fog.
     const haze = fog.current;
-    // An opened home has none.
-    scene.fog = interior.open ? null : haze;
+    if (scene.fog !== haze) scene.fog = haze;
     haze.color.lerp(color, ease);
     // Haze starts just behind the tower, so the tower itself always stays crisp.
-    const current = haze.far - haze.near;
-    haze.near = Math.hypot(camera.position.x, camera.position.z) + 25;
-    haze.far = haze.near + current + (depth - current) * ease;
+    range.current += (depth - range.current) * ease;
+    // In a home there is none. Moved out of reach, since removing it recompiles every material.
+    haze.near = interior.close ? 1e6 : Math.hypot(camera.position.x, camera.position.z) + 25;
+    haze.far = haze.near + range.current;
     if (pools.current) {
       const material = pools.current.material as MeshBasicMaterial;
       material.opacity = towerUniforms.night.value * 0.3;

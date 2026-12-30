@@ -150,9 +150,10 @@ const DAYLIGHT_ONLY = lightsExcept("POINT", "SPOT", "RECT_AREA");
 
 /**
  * Lets a tower or site material take part in opening a home: the home's own facade is cut away
- * cleanly, and the rest can melt into the backdrop. Apply it last, after other patches.
+ * cleanly, and the rest can melt into the backdrop. Apply it last, after other patches. Without `cut` it
+ * stays, for the skin that takes the place of what was cut.
  */
-export function openable<M extends Material>(material: M): M {
+export function openable<M extends Material>(material: M, cut = true): M {
   const patch = material.onBeforeCompile;
   const key = material.customProgramCacheKey();
   const veil =
@@ -183,7 +184,7 @@ export function openable<M extends Material>(material: M): M {
         float partHeight = partAt.y;
         float ofHome = step(partHeight, openAbove) * step(openBox.x, partAt.x) * step(partAt.x, openBox.y)
           * step(openBox.z, partAt.z) * step(partAt.z, openBox.w);
-        vOpens = step(openCut, partHeight) * mix(1.0, ofHome, openWalk);`,
+        vOpens = ${cut ? "step(openCut, partHeight) * mix(1.0, ofHome, openWalk)" : "0.0"};`,
       );
     shader.fragmentShader = shader.fragmentShader
       .replace(
@@ -208,7 +209,7 @@ export function openable<M extends Material>(material: M): M {
       .replace("#include <lights_fragment_begin>", DAYLIGHT_ONLY)
       .replace("#include <fog_fragment>", `#include <fog_fragment>\n${veil}`);
   };
-  material.customProgramCacheKey = () => `openable:${key}`;
+  material.customProgramCacheKey = () => `openable:${cut}:${key}`;
   return material;
 }
 

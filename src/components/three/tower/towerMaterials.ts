@@ -154,13 +154,14 @@ function build(style: FacadeStyle) {
   };
 }
 
-const cache = new Map<FacadeStyle, ReturnType<typeof build>>();
-/** One shared set per facade style. */
-export function towerMaterials(style: FacadeStyle) {
-  let set = cache.get(style);
+const cache = new Map<string, ReturnType<typeof build>>();
+/** One shared set per facade style, and one more for the skin of an opened home. */
+export function towerMaterials(style: FacadeStyle, skin = false) {
+  const key = `${style}${skin}`;
+  let set = cache.get(key);
   if (!set) {
-    cache.set(style, (set = build(style)));
-    Object.values(set).forEach(openable);
+    cache.set(key, (set = build(style)));
+    Object.values(set).forEach((material) => openable(material, !skin));
   }
   return set;
 }

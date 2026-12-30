@@ -11,6 +11,8 @@ export const interior = {
   open: false,
   /** 0 shows the home from above on a studio backdrop, 1 from inside with the city around it. */
   walk: 0,
+  /** Light, shadows and haze are set for the home, not the whole tower. False while flying in. */
+  close: false,
   /** Whether the camera is within the opened home's walls. */
   indoors: false,
   centre: new Vector3(),

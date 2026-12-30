@@ -250,7 +250,12 @@ export function buildShell(plan: FloorPlanTemplate, openings: Opening[]) {
     const xs = room.polygon.map((p) => p[0]);
     const ys = room.polygon.map((p) => p[1]);
     const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
-    if (room.roomType === "BALCONY") addBalcony(kit, plan, room.polygon);
+    if (room.roomType === "BALCONY") {
+      addBalcony(kit, plan, room.polygon);
+      // Kept within the tower's own slab, which is what shows from outside.
+      kit.box("wallCap", [x1 - x0, 0.2, y1 - y0], [(x0 + x1) / 2, -0.15, (y0 + y1) / 2]);
+      continue;
+    }
     // A thin dark plinth under everything, seen from the side in the cutaway.
     kit.box("wallCap", [x1 - x0 + 0.2, 0.24, y1 - y0 + 0.2], [(x0 + x1) / 2, -0.13, (y0 + y1) / 2]);
   }

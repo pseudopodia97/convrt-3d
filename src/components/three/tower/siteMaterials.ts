@@ -193,7 +193,7 @@ let shared: ReturnType<typeof build> | undefined;
 export function siteMaterials() {
   if (!shared) {
     shared = build();
-    Object.values(shared).forEach(openable);
+    Object.values(shared).forEach((material) => openable(material));
   }
   return shared;
 }

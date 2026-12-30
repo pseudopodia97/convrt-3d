@@ -4,7 +4,7 @@ import { CameraControls, CameraControlsImpl } from "@react-three/drei";
 import { useFrame, useThree } from "@react-three/fiber";
 import gsap from "gsap";
 import { useEffect, useRef } from "react";
-import { Box3, Vector3, type PerspectiveCamera } from "three";
+import { Box3, MathUtils, Vector3, type PerspectiveCamera } from "three";
 import {
   buildCameraPath,
   flightDuration,
@@ -42,6 +42,8 @@ interface Flight {
   progress: { t: number };
   tween: gsap.core.Tween;
   free: boolean;
+  /** Comes in from outside the building. */
+  long: boolean;
   /** Being eased to a stop. */
   held?: gsap.core.Tween;
   onStill?: () => void;
@@ -75,7 +77,7 @@ interface CameraRigProps {
 export function CameraRig({ initialPose, initialMode, towerOrbit }: CameraRigProps) {
   const controls = useRef<CameraControls>(null);
   const flight = useRef<Flight | null>(null);
-  const scratch = useRef({ position: new Vector3(), direction: new Vector3() });
+  const scratch = useRef({ position: new Vector3(), direction: new Vector3(), end: new Vector3() });
   const domElement = useThree((s) => s.gl.domElement);
   const start = useRef({ pose: initialPose, mode: initialMode });
   const orbit = useRef(towerOrbit);
@@ -179,7 +181,8 @@ export function CameraRig({ initialPose, initialMode, towerOrbit }: CameraRigPro
       waiting?.();
       c.enabled = false;
       setTransitioning(true);
-      setNear(Math.min(NEAR[mode], NEAR[useViewerStore.getState().viewMode]));
+      const long = mode !== "TOWER" && interior.staged && !interior.close;
+      if (!long) setNear(Math.min(NEAR[mode], NEAR[useViewerStore.getState().viewMode]));
       // Set at take-off, so the backdrop changes during the flight.
       setViewMode(mode);
 
@@ -204,6 +207,7 @@ export function CameraRig({ initialPose, initialMode, towerOrbit }: CameraRigPro
         to,
         progress,
         free,
+        long,
         tween: gsap.to(progress, {
           t: 1,
           duration,
@@ -286,6 +290,13 @@ export function CameraRig({ initialPose, initialMode, towerOrbit }: CameraRigPro
     }
     const { position: p, direction: d } = scratch.current;
     f.path.sample(f.progress.t, p, d);
+    // A tiny near distance makes far surfaces flicker, so it shrinks only on coming close.
+    if (f.long) {
+      const { x, y, z } = scratch.current.end.set(...f.to.position);
+      const lens = c.camera as PerspectiveCamera;
+      lens.near = MathUtils.clamp(Math.hypot(p.x - x, p.y - y, p.z - z) * 0.02, NEAR[f.mode], NEAR.TOWER);
+      lens.updateProjectionMatrix();
+    }
     void c.setLookAt(p.x, p.y, p.z, p.x + d.x, p.y + d.y, p.z + d.z, false);
   }, -2); // Before CameraControls updates, so there's no frame of lag.
 

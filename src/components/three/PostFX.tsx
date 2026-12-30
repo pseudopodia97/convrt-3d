@@ -28,7 +28,7 @@ export function PostFX({ aoRadius = 0.6 }: { aoRadius?: number }) {
   useFrame(() => {
     if (!ao.current) return;
     const { configuration } = ao.current;
-    const radius = interior.open ? ROOM_AO_RADIUS : aoRadius;
+    const radius = interior.close ? ROOM_AO_RADIUS : aoRadius;
     if (configuration.aoRadius !== radius) configuration.aoRadius = radius;
   });
   return (

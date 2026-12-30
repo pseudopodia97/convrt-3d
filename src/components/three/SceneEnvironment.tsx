@@ -128,7 +128,7 @@ function HdriSource({ preset, onReady }: { preset: LightingPreset; onReady: (h: 
 /** Which light levels apply. In a tower scene they change with what is shown, not at take-off. */
 function lightingMode(viewMode: ViewMode): ViewMode {
   if (!interior.staged) return viewMode;
-  if (!interior.open) return "TOWER";
+  if (!interior.close) return "TOWER";
   return interior.walk > 0.5 ? "ROOM" : "DOLLHOUSE";
 }
 
@@ -171,14 +171,14 @@ export function SceneEnvironment({ shadowRadius = 12, shadowCenterY = 0 }: Scene
     const { direction, elevationDeg } = sunPosition({ ...site, hour: l.hour });
 
     const sunLevel = { TOWER: OUTDOOR_SUN[lightingPreset], DOLLHOUSE: OPEN_ROOF_SUN, ROOM: 1 }[viewMode];
-    // The home is lit from its first frame; everything else fades.
-    const smooth = interior.open === l.inside ? 0.5 : 0;
+    // The plan is lit from its first frame; everything else fades.
+    const smooth = interior.close === l.inside || interior.walk > 0.5 ? 0.5 : 0;
     easing.damp(l, "roof", sunLevel, smooth, dt);
     easing.damp(l, "sky", viewMode === "TOWER" ? OUTDOOR_SKY[lightingPreset] : interior.walk > 0.5 ? CEILING_SKY[lightingPreset] : 1, smooth, dt);
     if (sun.current) {
       const high = MathUtils.smoothstep(elevationDeg, 4, 35);
       // Shadows cover the whole tower, or closely fit the home that has been opened.
-      const inside = interior.open;
+      const inside = interior.close;
       if (inside !== l.inside) {
         l.inside = inside;
         const { shadow } = sun.current;

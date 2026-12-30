@@ -1,8 +1,8 @@
 import { describe, expect, test } from "vitest";
 import { flagshipProject } from "@/lib/seed/flagshipProject";
 import type { FacadeStyle, Facing, UnitInstance } from "@/types/project";
-import { buildFacade } from "./facade";
-import { buildTowerLayout, overlaps, toTowerProject, type Rect } from "./towerLayout";
+import { buildFacade, cladHome } from "./facade";
+import { buildTowerLayout, floorLevel, pointOn, overlaps, toTowerProject, type Rect } from "./towerLayout";
 
 const flagship = toTowerProject(flagshipProject);
 const STYLES: FacadeStyle[] = ["GLASS", "MODERN_CONCRETE", "TERRACE"];
@@ -113,5 +113,22 @@ describe("facade", () => {
     const parts = Object.values(f).flat().length;
     // The lobby and crown cost the same at any height.
     expect(parts).toBeLessThan(500 + 600 * floors);
+  });
+
+  test.each(STYLES)("%s skin covers an opened home, apart from its window", (style) => {
+    const layout = buildTowerLayout(flagship);
+    const [plate] = layout.plates;
+    const e = plate.edges.find((edge) => edge.home === 0 && edge.length > 6)!;
+    const { rect } = plate.homes[0];
+    const [a, b] = [pointOn(e, 2), pointOn(e, 4)];
+    const centre: [number, number] = [(rect.x0 + rect.x1) / 2, (rect.z0 + rect.z1) / 2];
+    const skin = cladHome(layout, 5, centre, style, [{ a, b, sill: 0.08, height: 2.42 }]);
+    const faces = [...skin.glass, ...skin.walls];
+    const [wx, wz] = pointOn(e, 3, 0.1);
+    const y = floorLevel(layout, 5) + 1.5;
+    const covers = (x: number, z: number) =>
+      faces.some((f) => Math.hypot(f.x - x, f.z - z) < f.sx / 2 && Math.abs(f.y - y) < f.sy / 2);
+    expect(covers(wx, wz)).toBe(false);
+    expect(covers(...pointOn(e, 5, 0.1))).toBe(true);
   });
 });
