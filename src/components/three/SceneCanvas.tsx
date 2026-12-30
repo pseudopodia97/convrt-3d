@@ -38,8 +38,8 @@ export default function SceneCanvas({
       gl={{ antialias: false, powerPreference: "high-performance", stencil: false }}
       camera={{ fov: 42, near: 0.04, far: 600, position: initialPose.position }}
       onCreated={({ gl }) => {
-        // Glass re-renders the scene behind it; half resolution isn't noticeable through glass.
-        gl.transmissionResolutionScale = 0.5;
+        // Glass re-renders the scene behind it; low resolution isn't noticeable through glass.
+        gl.transmissionResolutionScale = 0.35;
         gl.toneMappingExposure = EXPOSURE;
       }}
       fallback={<WebGLUnavailable />}

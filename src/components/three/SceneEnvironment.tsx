@@ -36,15 +36,17 @@ interface HdriPreset {
 }
 
 const HDRIS: Record<LightingPreset, HdriPreset> = {
-  DAY: { url: "/assets/hdri/kloofendal_48d_partly_cloudy_puresky.hdr", sunU: 0.5947, clamp: 3, intensity: 0.8, background: 0.75, blur: 0.04, balance: [1.05, 1, 0.93], fill: 0.9 },
-  GOLDEN_HOUR: { url: "/assets/hdri/qwantani_sunset_puresky.hdr", sunU: 0.5996, clamp: 4, intensity: 0.55, background: 0.45, blur: 0.04, balance: [1.1, 1, 0.88], fill: 0.7 },
-  NIGHT: { url: "/assets/hdri/qwantani_night_puresky.hdr", sunU: 0.7827, clamp: 4, intensity: 0.22, background: 0.09, blur: 0.02, balance: [1.08, 1, 0.92], fill: 0.5 },
+  DAY: { url: "/assets/hdri/kloofendal_48d_partly_cloudy_puresky.hdr", sunU: 0.5947, clamp: 3, intensity: 0.45, background: 0.75, blur: 0.04, balance: [1.05, 1, 0.93], fill: 0.45 },
+  GOLDEN_HOUR: { url: "/assets/hdri/qwantani_sunset_puresky.hdr", sunU: 0.5996, clamp: 4, intensity: 0.24, background: 0.45, blur: 0.04, balance: [1.25, 1, 0.74], fill: 0.35 },
+  NIGHT: { url: "/assets/hdri/qwantani_night_puresky.hdr", sunU: 0.7827, clamp: 4, intensity: 0.12, background: 0.09, blur: 0.02, balance: [1.08, 1, 0.92], fill: 0.25 },
 };
 
 const SHADOW_REFRESH_FRAMES = 20;
-const LOW_SUN_INTENSITY = 0.95;
-const HIGH_SUN_INTENSITY = 1.2;
-const LOW_SUN = new Color("#ff9a4d");
+const LOW_SUN_INTENSITY = 5.5;
+const HIGH_SUN_INTENSITY = 4;
+/** The dollhouse has no ceiling, so full sun would burn out its walls. */
+const OPEN_ROOF_SUN = 0.6;
+const LOW_SUN = new Color("#ffa45c");
 const HIGH_SUN = new Color("#fff3e2");
 
 function clampHighlights(texture: DataTexture, max: number) {
@@ -124,7 +126,7 @@ export function SceneEnvironment({ shadowRadius = 12 }: SceneEnvironmentProps) {
   const target = useMemo(() => new Object3D(), []);
   const wanted = useRef<LoadedHdri | null>(null);
   const shown = useRef<LoadedHdri | null>(null);
-  const live = useRef({ hour: useViewerStore.getState().sunHour, fade: 0, frame: 0, shadowHour: -1 });
+  const live = useRef({ hour: useViewerStore.getState().sunHour, fade: 0, roof: 1, frame: 0, shadowHour: -1 });
 
   const onReady = useMemo(() => (h: LoadedHdri) => void (wanted.current = h), []);
 
@@ -137,21 +139,22 @@ export function SceneEnvironment({ shadowRadius = 12 }: SceneEnvironmentProps) {
   }, [scene]);
 
   useFrame(({ scene }, delta) => {
-    const { sunHour, site } = useViewerStore.getState();
+    const { sunHour, site, viewMode } = useViewerStore.getState();
     const l = live.current;
     const dt = Math.min(delta, 0.1);
 
     easing.damp(l, "hour", sunHour, 0.45, dt);
     const { direction, elevationDeg } = sunPosition({ ...site, hour: l.hour });
 
+    easing.damp(l, "roof", viewMode === "DOLLHOUSE" ? OPEN_ROOF_SUN : 1, 0.5, dt);
     if (sun.current) {
       const high = MathUtils.smoothstep(elevationDeg, 4, 35);
       sun.current.position.set(...direction).multiplyScalar(sunDistance);
       sun.current.intensity =
+        l.roof *
         MathUtils.lerp(LOW_SUN_INTENSITY, HIGH_SUN_INTENSITY, high) *
         MathUtils.smoothstep(elevationDeg, -1, 10);
       sun.current.color.lerpColors(LOW_SUN, HIGH_SUN, high);
-      sun.current.visible = sun.current.intensity > 0.001;
 
       // Redraw shadows while the sun moves, and now and then to pick up newly loaded objects.
       l.frame += 1;
@@ -199,7 +202,7 @@ export function SceneEnvironment({ shadowRadius = 12 }: SceneEnvironmentProps) {
         castShadow
         shadow-autoUpdate={false}
         shadow-mapSize={[2048, 2048]}
-        shadow-bias={-0.0001}
+        shadow-bias={-0.0003}
         shadow-normalBias={0.02}
         shadow-radius={4}
       >

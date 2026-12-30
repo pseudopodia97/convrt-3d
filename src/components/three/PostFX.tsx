@@ -14,10 +14,10 @@ import { HalfFloatType } from "three";
 import { BLOOM_THRESHOLD } from "@/lib/materials/pbrPresets";
 
 /**
- * `aoRadius` is in meters: about 0.8 for interiors, several for a whole tower.
+ * `aoRadius` is in meters: about 0.6 for interiors, several for a whole tower.
  * Tone mapping happens here, using the renderer's `toneMappingExposure`.
  */
-export function PostFX({ aoRadius = 0.8 }: { aoRadius?: number }) {
+export function PostFX({ aoRadius = 0.6 }: { aoRadius?: number }) {
   return (
     <EffectComposer multisampling={0} frameBufferType={HalfFloatType}>
       <N8AO
@@ -25,7 +25,7 @@ export function PostFX({ aoRadius = 0.8 }: { aoRadius?: number }) {
         quality="medium"
         aoRadius={aoRadius}
         distanceFalloff={0.8}
-        intensity={1.4}
+        intensity={2.2}
         color="#3b3530"
       />
       <Bloom

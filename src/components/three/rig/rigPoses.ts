@@ -4,7 +4,7 @@ import { getCamera } from "../cameraApi";
 
 export const RIG_OVERVIEW: CameraPose = { position: [-3.5, 6.5, 10.5], target: [0, 0.6, -0.4] };
 
-const LIVING: CameraPose = { position: [-0.6, 1.6, 2.4], target: [-2.6, 1.1, -2.4] };
+export const LIVING: CameraPose = { position: [-0.6, 1.6, 2.4], target: [-2.6, 1.1, -2.4] };
 const GALLERY: CameraPose = { position: [2.3, 1.6, -1.2], target: [4.6, 1, -0.6] };
 
 const WALL_X = 1.5;

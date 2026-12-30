@@ -30,18 +30,22 @@ Plan geometry is in meters. Plan `[x, y]` maps to world `[x, 0, y]`; Y is up. `O
 - Never render above 2x pixel ratio. `AdaptiveResolution` starts at 1.75 and moves up or down to hold 60 fps. Use `InstancedMesh` for anything repeated. Share geometries and materials.
 - Tone mapping happens only in `PostFX.tsx`, never on the renderer.
 - Bloom starts at 1.15. Keep lit surfaces at or below about 1.0 in HDR and glowing materials at 3 or above, so only light fittings get a halo.
-- `RectAreaLight` is expensive (about 1.5 ms each on an M4). Use one window portal and one ceiling panel per visible room at most.
+- `RectAreaLight` is expensive (about 1.5 ms each on an M4). Budget per visible room: one `WindowPortal` and one `CoveLights` (two runs).
+- Fade lights with `usePresetLight`; never mount, unmount or hide them. Changing the light count recompiles every material.
+- three.js ignores a bump map when a normal map is set.
 - Transmission glass is for close-ups only; each use re-renders the scene.
 - Use local HDRIs, never drei's `preset=`, which loads from a third-party CDN.
 - `customExteriorGlbUrl` and `customInteriorGlbUrl` replace the procedural mesh when set.
 
 ## Visual direction
 
-Bright, airy, high-key luxury interiors. Never dark or moody.
+Bright, airy luxury interiors with real contrast: fixtures and the sun light the room, never flat ambient. Keep hemisphere light at 0.45 by day and 0.25 at night.
 
 - **Tone:** AgX at exposure 1.1 plus a light grade, all in `PostFX.tsx`. `DollhouseBackdrop` colours are solved for that exact chain, so solve them again if it changes.
 - **Palette:** alabaster walls `#f4f1ec`, light oak `#c89f76`, honed limestone floors `#ebe7e0`, slate-blue accents `#4a667a`, dark bronze frames, brass fittings. Use `pbrPresets.ts`; don't add one-off colours.
-- **Built, reuse these:** `millwork/` (`TrayCeiling`, `SlatWall`, `FramedWindow`), `decor/` (`PendantCluster`, `FramedArt`), `WindowPortal`, `CeilingPanel`, `DollhouseBackdrop`.
+- **Sun:** Day is 16:00 and Golden Hour 17:12, so both light west-facing windows.
+- **Check:** `/dev/rig/compare` shows all three presets live.
+- **Built, reuse these:** `millwork/` (`TrayCeiling`, `SlatWall`, `FramedWindow` with its city view), `decor/` (`PendantCluster`, `FramedArt`, `Rug`, `Pillow`), `lighting/` (`WindowPortal`, `CoveLights`), `DollhouseBackdrop`.
 
 Still to build, by milestone:
 

@@ -1,6 +1,7 @@
 "use client";
 
 import { useTexture } from "@react-three/drei";
+import { honedRoughness, wovenHeight } from "./proceduralTextures";
 import {
   CanvasTexture,
   Color,
@@ -43,7 +44,6 @@ const TEXTURED = {
   deck: { id: "wood_floor_deck", maps: ["diff", "nor", "arm"], size: 2, color: "#d9b48c", roughness: 1, normal: 0.8, env: 0.7 },
   plaster: { id: "painted_plaster_wall", maps: ["nor", "arm"], size: 2.5, color: "#f4f1ec", roughness: 1, normal: 0.12 },
   linen: { id: "rough_linen", maps: ["nor", "arm"], size: 0.5, color: "#ddd5c7", roughness: 1, normal: 1 },
-  slate: { id: "rough_linen", maps: ["nor", "arm"], size: 0.5, color: "#4a667a", roughness: 1, normal: 1 },
 } as const satisfies Record<string, TexturedPreset>;
 
 type TexturedName = keyof typeof TEXTURED;
@@ -112,6 +112,33 @@ function buildMaterials(t: Record<string, Texture>) {
     }),
   ) as Record<TexturedName, MeshStandardMaterial>;
   varyByInstance(textured.oakPanel);
+  // Shadow maps normally record only the far side of a wall, which lets sun leak in at corners.
+  textured.plaster.shadowSide = DoubleSide;
+  for (const name of ["stone", "marble"] as const) {
+    textured[name].roughnessMap = honedRoughness(0.18, 0.35, TEXTURED[name].size);
+    textured[name].roughness = 1;
+  }
+
+  // The linen photo's threads are too fine to see across a room, so upholstery uses a coarser weave.
+  // three.js ignores a bump map when a normal map is set.
+  const threads = wovenHeight(0.09);
+  textured.linen.normalMap = null;
+  textured.linen.bumpMap = threads;
+  textured.linen.bumpScale = 1;
+
+  /** Upholstery with the soft edge highlight of brushed fabric. */
+  const fabric = (name: string, color: string, sheenColor: string) =>
+    new MeshPhysicalMaterial({
+      name,
+      color,
+      roughness: 0.9,
+      sheen: 0.5,
+      sheenRoughness: 0.55,
+      sheenColor: new Color(sheenColor),
+      bumpMap: threads,
+      bumpScale: 1.1,
+    });
+  const weave = wovenHeight(0.4);
 
   return {
     ...textured,
@@ -140,6 +167,19 @@ function buildMaterials(t: Record<string, Texture>) {
       ior: 1.5,
       color: "#f2f5f4",
     }),
+    slate: fabric("slate", "#4a667a", "#9fb6c6"),
+    boucle: fabric("boucle", "#c9ae8e", "#f0dcc0"),
+    rug: new MeshStandardMaterial({
+      name: "rug",
+      color: "#e4d8c5",
+      roughness: 0.95,
+      bumpMap: weave,
+      bumpScale: 4,
+      // The gaps between loops are darker as well as deeper.
+      aoMap: weave,
+      aoMapIntensity: 0.55,
+    }),
+    rugEdge: new MeshStandardMaterial({ name: "rugEdge", color: "#8f7f6a", roughness: 0.95 }),
     trim: new MeshStandardMaterial({ name: "trim", color: "#f7f5f1", roughness: 0.45 }),
     slatBacking: new MeshStandardMaterial({ name: "slatBacking", color: "#2a211a", roughness: 0.9 }),
     bronze: new MeshStandardMaterial({
@@ -148,18 +188,17 @@ function buildMaterials(t: Record<string, Texture>) {
       metalness: 0.85,
       roughness: 0.42,
     }),
-    /** Window glass. It blends instead of transmitting, so many windows stay cheap. */
+    /**
+     * Glass for the windows of the room being viewed. Transmission renders the scene twice, so
+     * repeated windows such as the tower's use `glazing`.
+     */
     windowGlass: new MeshPhysicalMaterial({
       name: "windowGlass",
-      color: "#dfeaec",
-      roughness: 0.03,
+      color: "#f2f7f8",
+      transmission: 0.9,
+      roughness: 0.05,
       ior: 1.5,
-      clearcoat: 1,
-      clearcoatRoughness: 0.02,
-      transparent: true,
-      opacity: 0.12,
-      depthWrite: false,
-      side: DoubleSide,
+      envMapIntensity: 1.4,
     }),
     /** Cheap reflective glazing for repeated windows. */
     glazing: new MeshStandardMaterial({

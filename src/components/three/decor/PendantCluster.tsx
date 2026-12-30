@@ -1,7 +1,15 @@
 "use client";
 
 import { usePbrMaterials } from "@/lib/materials/pbrPresets";
+import type { PointLight } from "three";
 import type { Vec3 } from "@/types/project";
+import { usePresetLight, type PresetLevels } from "../lighting/usePresetLight";
+
+const GLOW: PresetLevels = {
+  DAY: { intensity: 1.2 },
+  GOLDEN_HOUR: { intensity: 2.2 },
+  NIGHT: { intensity: 3.4 },
+};
 
 /** Offsets from the cluster centre and drop below the ceiling, in meters. */
 const GLOBES: { x: number; z: number; drop: number; radius: number }[] = [
@@ -13,6 +21,7 @@ const GLOBES: { x: number; z: number; drop: number; radius: number }[] = [
 /** Three opal globes on brass stems. `at` is the fixing point on the ceiling. */
 export function PendantCluster({ at }: { at: Vec3 }) {
   const { brass, opalGlow } = usePbrMaterials();
+  const light = usePresetLight<PointLight>(GLOW);
   return (
     <group position={at}>
       <mesh material={brass} position-y={-0.015}>
@@ -31,7 +40,19 @@ export function PendantCluster({ at }: { at: Vec3 }) {
           </mesh>
         </group>
       ))}
-      <pointLight position-y={-0.75} color="#ffd9ae" intensity={1.4} distance={5} />
+      <pointLight
+        ref={light}
+        position-y={-0.84}
+        color="#ffdfb0"
+        intensity={0}
+        distance={8}
+        decay={2}
+        castShadow
+        shadow-mapSize={[1024, 1024]}
+        shadow-bias={-0.002}
+        shadow-normalBias={0.02}
+        shadow-radius={5}
+      />
     </group>
   );
 }

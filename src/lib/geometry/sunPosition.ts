@@ -61,7 +61,8 @@ export function presetForElevation(elevationDeg: number): LightingPreset {
 }
 
 export const PRESET_HOURS: Record<LightingPreset, number> = {
-  DAY: 10,
+  // Mid-afternoon, so Day and Golden Hour both light the same, west-facing side.
+  DAY: 16,
   GOLDEN_HOUR: 17.2,
   NIGHT: 21,
 };

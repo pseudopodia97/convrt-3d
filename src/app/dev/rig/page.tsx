@@ -1,8 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { RigStage } from "@/components/three/rig/RigStage";
-import { RigControls } from "./RigControls";
-import { RigProbe } from "./RigProbe";
+import { Suspense } from "react";
+import { RigView } from "./RigView";
 
 export const metadata: Metadata = { title: "Lighting rig" };
 
@@ -11,10 +10,9 @@ export default function RigPage() {
   if (process.env.NODE_ENV === "production") notFound();
   return (
     <main className="relative h-dvh overflow-hidden">
-      <RigStage>
-        <RigProbe />
-      </RigStage>
-      <RigControls />
+      <Suspense>
+        <RigView />
+      </Suspense>
     </main>
   );
 }

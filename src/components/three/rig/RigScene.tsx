@@ -2,20 +2,22 @@
 
 import { useFrame } from "@react-three/fiber";
 import { ContactShadows, RoundedBox, useGLTF } from "@react-three/drei";
-import { Suspense, useMemo, useRef } from "react";
+import { Suspense, useEffect, useMemo, useRef } from "react";
 import { DataTexture, LinearFilter, Mesh } from "three";
 import { usePbrMaterials } from "@/lib/materials/pbrPresets";
 import { useViewerStore } from "@/store/useViewerStore";
 import type { Vec3 } from "@/types/project";
 import { FramedArt } from "../decor/FramedArt";
 import { PendantCluster } from "../decor/PendantCluster";
+import { Pillow } from "../decor/Pillow";
+import { Rug } from "../decor/Rug";
+import { CoveLights, WindowPortal } from "../lighting/RoomLights";
 import { FramedWindow } from "../millwork/FramedWindow";
 import { Box, Floor } from "../millwork/primitives";
 import { SlatWall } from "../millwork/SlatWall";
 import { TrayCeiling } from "../millwork/TrayCeiling";
 import SceneCanvas from "../SceneCanvas";
-import { CeilingPanel, WindowPortal } from "../WindowPortal";
-import { RIG_OVERVIEW } from "./rigPoses";
+import { LIVING, RIG_OVERVIEW } from "./rigPoses";
 
 const WALL_H = 2.7;
 const CAP_H = 0.03;
@@ -83,19 +85,9 @@ function Sofa({ at }: { at: Vec3 }) {
           receiveShadow
         />
       ))}
-      {[-0.86, 0.86].map((x) => (
-        <RoundedBox
-          key={x}
-          args={[0.44, 0.44, 0.14]}
-          radius={0.06}
-          smoothness={5}
-          position={[x, 0.71, -0.03]}
-          rotation={[-0.3, x < 0 ? 0.25 : -0.25, 0]}
-          material={m.slate}
-          castShadow
-          receiveShadow
-        />
-      ))}
+      <Pillow size={[0.5, 0.48, 0.2]} at={[-0.88, 0.73, 0.0]} rotation={[-0.3, 0.32, 0.1]} material={m.slate} />
+      <Pillow size={[0.44, 0.42, 0.17]} at={[-0.58, 0.7, 0.1]} rotation={[-0.36, 0.12, -0.12]} material={m.boucle} seed={2} />
+      <Pillow size={[0.5, 0.48, 0.2]} at={[0.88, 0.73, 0.0]} rotation={[-0.3, -0.34, -0.14]} material={m.slate} seed={4} />
       <Box size={[2.3, 0.08, 0.76]} at={[0, 0.04, 0]} material={m.wallCap} />
     </group>
   );
@@ -145,7 +137,8 @@ function Room() {
       <WallBox size={[10.4, 0.2]} at={[0, -3.1]} />
       <WallBox size={[0.2, 6]} at={[5.1, 0]} />
       {/* Left wall with a large window */}
-      <WallBox size={[0.2, 1.2]} at={[-5.1, -2.4]} />
+      {/* Runs into the back wall, so no sun slips through the corner. */}
+      <WallBox size={[0.2, 1.38]} at={[-5.1, -2.49]} />
       <WallBox size={[0.2, 1.2]} at={[-5.1, 2.4]} />
       <WallBox size={[0.2, 3.6]} at={[-5.1, 0]} to={0.4} />
       <WallBox size={[0.2, 3.6]} at={[-5.1, 0]} from={2.4} />
@@ -157,17 +150,17 @@ function Room() {
 
       <TrayCeiling size={[6.44, 6]} at={[-1.78, 0]} />
       <TrayCeiling size={[3.44, 6]} at={[3.28, 0]} />
-      <WindowPortal size={[3.5, 1.9]} at={[-4.95, 1.4, 0]} turn={-Math.PI / 2} />
-      <CeilingPanel size={[4, 3]} at={[-1.8, 2.66, 0]} intensity={1.6} />
+      <WindowPortal size={[3.5, 1.9]} at={[-5.22, 1.4, 0]} turn={-Math.PI / 2} />
+      <CoveLights size={[6.44, 6]} at={[-1.78, 0]} />
 
-      <SlatWall width={3.6} height={2.69} at={[-1.9, 0, -3]} />
+      <SlatWall width={3.6} height={2.7} at={[-1.9, 0, -3]} />
       <FramedArt width={1.3} height={0.85} at={[-1.9, 1.72, -2.95]} />
       <PendantCluster at={[-1.9, 2.7, -0.8]} />
       <PendantCluster at={[3.1, 2.7, 0.4]} />
 
-      <Floor size={[3.6, 2.6]} at={[-1.9, 0.012, -0.9]} material={m.linen} />
+      <Rug size={[3.6, 2.6]} at={[-1.9, -0.9]} />
       <Sofa at={[-1.9, 0, -2.3]} />
-      <Model id="coffee_table_round_01" at={[-1.9, 0.012, -0.8]} />
+      <Model id="coffee_table_round_01" at={[-1.9, 0.015, -0.8]} />
       <Model id="mid_century_lounge_chair" at={[-4, 0, -0.6]} turn={Math.PI / 2.4} />
       <Model id="modern_wooden_cabinet" at={[1.18, 0, -1.4]} turn={-Math.PI / 2} />
       <Model id="potted_plant_01" at={[0.8, 0, -2.6]} />
@@ -186,11 +179,13 @@ function Room() {
       ))}
 
       <ContactShadows
-        position={[0, 0.016, 0]}
+        // Just above the rug, and no wider than the rooms, or it would darken the air outside.
+        position={[0, 0.017, 0]}
         scale={[10, 6]}
-        far={0.5}
-        blur={1.6}
+        far={2.5}
+        blur={2.2}
         opacity={0.55}
+        color="#1a1612"
         resolution={1024}
         frames={1}
       />
@@ -198,9 +193,22 @@ function Room() {
   );
 }
 
-export default function RigScene({ children }: { children?: React.ReactNode }) {
+/** Turned so the afternoon sun comes through the window towards the sofa. */
+const RIG_SITE = { lat: 19.076, northAngleDeg: -10 };
+
+export interface RigSceneProps {
+  children?: React.ReactNode;
+  startInside?: boolean;
+}
+
+export default function RigScene({ children, startInside = false }: RigSceneProps) {
+  useEffect(() => useViewerStore.getState().setSite(RIG_SITE), []);
   return (
-    <SceneCanvas initialPose={RIG_OVERVIEW} initialMode="DOLLHOUSE">
+    <SceneCanvas
+      initialPose={startInside ? LIVING : RIG_OVERVIEW}
+      initialMode={startInside ? "ROOM" : "DOLLHOUSE"}
+      shadowRadius={8}
+    >
       <Suspense fallback={null}>
         <Room />
       </Suspense>
