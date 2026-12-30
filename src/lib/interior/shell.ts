@@ -1,16 +1,16 @@
 import earcut from "earcut";
-import { BufferAttribute, BufferGeometry, PlaneGeometry } from "three";
+import { BufferAttribute, BufferGeometry } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { Brush, Evaluator, SUBTRACTION } from "three-bvh-csg";
 import { pointInPolygon } from "@/lib/geometry/polygon";
 import { metricBox } from "@/lib/geometry/metricGeometry";
 import { doorSwing, isIndoors, onWall, SLID, SLIDING, slidingPanels, wallLength } from "@/lib/geometry/homePlacement";
 import type { FloorPlanTemplate, Opening, Vec2, Wall } from "@/types/project";
+import { foliage } from "./dressing";
 import { Kit } from "./kit";
+import { addWallDetail } from "./wallDetail";
 
 const CAP = 0.03;
-const SKIRTING = 0.1;
-const SKIRTING_DEPTH = 0.018;
 /** Oak casing round a doorway: its width, and how far it stands off the wall. */
 const CASING = 0.07;
 const CASING_DEPTH = 0.022;
@@ -113,26 +113,6 @@ function addCasing(kit: Kit, plan: FloorPlanTemplate, wall: Wall, o: Opening) {
   }
 }
 
-/** Depth of a curtain's folds, and how far apart they are. */
-const FOLD = 0.035;
-const PLEAT = 0.13;
-
-/** Two sheer curtains, floor to ceiling, drawn partly across a window. */
-function addCurtains(kit: Kit, wall: Wall, o: Opening, left: number) {
-  const height = wall.height - 0.05;
-  const z = -left * (wall.thickness / 2 + 0.1);
-  const [from, to] = [Math.max(0.1, o.offset - 0.35), Math.min(wallLength(wall) - 0.1, o.offset + o.width + 0.35)];
-  kit.box("bronze", [to - from, 0.025, 0.05], [(from + to) / 2, height + 0.03, z]);
-  const width = (to - from) * 0.36;
-  for (const start of [from, to - width]) {
-    const cloth = new PlaneGeometry(width, height, Math.ceil(width / (PLEAT / 8)), 1);
-    const { position } = cloth.attributes;
-    for (let i = 0; i < position.count; i++) position.setZ(i, Math.sin((position.getX(i) / PLEAT) * Math.PI * 2) * FOLD);
-    cloth.computeVertexNormals();
-    kit.add("sheer", cloth, [start + width / 2, height / 2 + 0.01, z]);
-  }
-}
-
 function addDoor(kit: Kit, plan: FloorPlanTemplate, wall: Wall, o: Opening) {
   const x = o.offset + o.width / 2;
   const depth = wall.thickness + 0.006;
@@ -143,11 +123,16 @@ function addDoor(kit: Kit, plan: FloorPlanTemplate, wall: Wall, o: Opening) {
   }
   kit.box("oakPanel", [o.width - 0.07, 0.035, depth], [x, o.height - 0.0175, 0]);
   addCasing(kit, plan, wall, o);
+  // Threshold between two floors, which also stops light under a shut door.
+  kit.box("bronze", [o.width - 0.07, 0.012, depth - 0.02], [x, 0.005, 0]);
   const swing = doorSwing(plan, wall, o);
   const leaf = o.width - 0.08;
   const face = -Math.sign(swing) * (wall.thickness / 2 - 0.02);
   kit.place([o.offset + 0.04, 0, face], swing, () => {
     kit.box("oakPanel", [leaf, o.height - 0.05, 0.042], [leaf / 2, (o.height - 0.05) / 2 + 0.008, 0]);
+    // Slim metal inlay near the handle edge, right through the leaf
+    kit.box("bronze", [0.005, o.height - 0.05, 0.046], [leaf - 0.15, (o.height - 0.05) / 2 + 0.008, 0]);
+    for (const y of [0.25, o.height / 2, o.height - 0.3]) kit.rod("brass", 0.007, 0.1, [0.002, y, 0], { sides: 12 });
     for (const side of [-1, 1]) {
       // Lever handle on a round plate, with a keyhole plate below.
       const [at, y] = [leaf - 0.065, 1.02];
@@ -159,22 +144,20 @@ function addDoor(kit: Kit, plan: FloorPlanTemplate, wall: Wall, o: Opening) {
   });
 }
 
-function addSkirting(kit: Kit, plan: FloorPlanTemplate, wall: Wall, openings: Opening[]) {
-  const doors = openings.filter((o) => o.sillHeight < SKIRTING).sort((a, b) => a.offset - b.offset);
-  let from = 0;
-  for (const stop of [...doors, null]) {
-    const to = stop ? stop.offset - CASING + 0.008 : wallLength(wall);
-    const length = to - from;
-    if (length > 0.05) {
-      for (const left of [1, -1]) {
-        const reach = wall.thickness / 2;
-        if (!isIndoors(plan, onWall(wall, from + length / 2, left * (reach + 0.1)))) continue;
-        kit.box("oakPanel", [length, SKIRTING, SKIRTING_DEPTH], [from + length / 2, SKIRTING / 2, -left * (reach + SKIRTING_DEPTH / 2)]);
-      }
-    }
-    if (stop) from = stop.offset + stop.width + CASING - 0.008;
+/** Trough of greenery standing along a short side of a balcony, within arm's reach of the rail. */
+function addTrough(kit: Kit, length: number, inward: number, seed: number) {
+  const [deep, x, z] = [0.2, length / 2, inward * 0.16];
+  const long = length - 0.5;
+  kit.box("clay", [long, 0.42, deep], [x, 0.235, z], { radius: 0.012 });
+  kit.box("wallCap", [long - 0.03, 0.01, deep - 0.03], [x, 0.442, z]);
+  const plants = Math.round(long / 0.24);
+  for (let i = 0; i < plants; i++) {
+    foliage(kit, [x + ((i + 0.5) / plants - 0.5) * long, 0.43, z], { stems: 13, height: 0.42 + (i % 3) * 0.09, spread: 0.17, leaf: 0.08, seed: seed + i });
   }
 }
+
+/** Thickness of the tower's cladding over an outside wall. See `cladHome`. */
+const OUTER_SKIN = 0.06;
 
 /** Depth of the warm glow that the edge light throws across the deck. */
 const EDGE_GLOW = 0.75;
@@ -207,8 +190,28 @@ function addBalcony(kit: Kit, plan: FloorPlanTemplate, polygon: Vec2[]) {
         [length / 2, 0.014, inward * (EDGE_GLOW / 2 + 0.03)],
         [-Math.PI / 2, 0, inward > 0 ? Math.PI : 0],
       );
+      const clear = plan.furniture.every(({ position: [x, , y] }) => Math.hypot(x - middle[0], y - middle[1]) > 0.75);
+      if (length > 1 && length < 3 && clear) addTrough(kit, length, inward, i * 10);
     });
   });
+}
+
+/** Bronze lights washing the outside wall up and down, one at each side of the balcony door. */
+function addWallLights(kit: Kit, plan: FloorPlanTemplate, wall: Wall, o: Opening) {
+  for (const left of [1, -1]) {
+    for (const x of [o.offset - 0.32, o.offset + o.width + 0.32]) {
+      const [px, py] = onWall(wall, x, left * (wall.thickness / 2 + 0.3));
+      const outside = plan.rooms.some((r) => r.roomType === "BALCONY" && pointInPolygon([px, py], r.polygon));
+      if (!outside || isIndoors(plan, [px, py])) continue;
+      const z = (off: number) => -left * (wall.thickness / 2 + OUTER_SKIN + off);
+      kit.box("bronze", [0.06, 0.24, 0.02], [x, 1.75, z(0.01)]);
+      kit.rod("bronze", 0.038, 0.24, [x, 1.75, z(0.055)], { sides: 24 });
+      for (const up of [1, -1]) {
+        kit.rod("ledWarm", 0.03, 0.004, [x, 1.75 + up * 0.121, z(0.055)], { sides: 24 });
+        kit.card("warmWash", 0.6, 0.75, [x, 1.75 + up * 0.5, z(0.006)], [0, left > 0 ? Math.PI : 0, up > 0 ? 0 : Math.PI]);
+      }
+    }
+  }
 }
 
 /** Walls, floors, windows and doors of one home, in plan coordinates with the floor at y = 0. */
@@ -226,23 +229,17 @@ export function buildShell(plan: FloorPlanTemplate, openings: Opening[]) {
         [length + before + after + 0.01, CAP, wall.thickness + 0.01],
         [(length + after - before) / 2, wall.height + CAP / 2, 0],
       );
-      addSkirting(kit, plan, wall, on(wall));
       for (const o of on(wall)) {
         const x = o.offset + o.width / 2;
         if (o.type === "WINDOW") addFrame(kit, o.width, o.height, x, o.sillHeight, 0.08, Math.max(1, Math.round(o.width / 1.1)));
         else if (o.width >= SLIDING) {
           addSlider(kit, o, x);
           addCasing(kit, plan, wall, o);
+          addWallLights(kit, plan, wall, o);
         }
         else addDoor(kit, plan, wall, o);
-        // Full-height windows beside the dining table get curtains.
-        const side = [1, -1].find((left) => {
-          const p = onWall(wall, x, left * (wall.thickness / 2 + 0.1));
-          const room = plan.rooms.find((r) => pointInPolygon(p, r.polygon));
-          return room?.roomType === "KITCHEN" || room?.roomType === "DINING";
-        });
-        if (o.type === "WINDOW" && side && o.sillHeight < 0.3) addCurtains(kit, wall, o, side);
       }
+      addWallDetail(kit, plan, wall, on(wall));
     });
   }
 

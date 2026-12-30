@@ -18,6 +18,7 @@ import { interior } from "../interior";
 import { SlatWall } from "../millwork/SlatWall";
 import { DimensionLines, RoomHotspots } from "./RoomHotspots";
 import { RoomLamps } from "./RoomLamps";
+import { RoomMirrors } from "./RoomMirrors";
 import { RoomThumbnails } from "./RoomThumbnails";
 import { Walker } from "./Walker";
 
@@ -25,7 +26,10 @@ const DRACO = "/assets/draco/";
 const modelUrl = (id: string) => `/assets/models/${id}/${id}.gltf`;
 const FINISH: Record<FinishPreset, keyof PbrMaterials> = { MARBLE: "marble", OAK: "oak", STONE: "stone" };
 const FLOOR = { MARBLE: "marble", OAK: "oak", STONE: "stone", TILE: "tile", DECK: "deck" } as const;
-const NO_SHADOW = new Set<MaterialName>(["glazing", "ledWarm", "opalGlow", "warmWash", "sheer"]);
+const NO_SHADOW = new Set<MaterialName>(["glazing", "ledWarm", "opalGlow", "warmWash", "sheer", "shade", "crystal"]);
+
+/** See-through surfaces are drawn after solid ones, those nearest the walls first. */
+const DRAW_ORDER: Partial<Record<MaterialName, number>> = { shade: 1, warmWash: 2, glazing: 3, crystal: 4, sheer: 5 };
 
 /** Fetches everything a home needs. Called when a floor is opened, before a home is chosen. */
 export function preloadHomes() {
@@ -46,9 +50,9 @@ function Merged({ parts }: { parts: { material: MaterialName; geometry: BufferGe
       key={material}
       geometry={geometry}
       material={m[material]}
-      castShadow={!NO_SHADOW.has(material)}
+      castShadow={!NO_SHADOW.has(material) && material !== "moulding"}
       receiveShadow={!NO_SHADOW.has(material)}
-      renderOrder={material === "sheer" ? 3 : material === "glazing" ? 2 : material === "warmWash" ? 1 : 0}
+      renderOrder={DRAW_ORDER[material] ?? 0}
     />
   ));
 }
@@ -105,7 +109,7 @@ function GeneratedHome({ plan, place, glassTower }: { plan: FloorPlanTemplate; p
     !openings.some((o) => o.wallId === wall.id && o.offset < to && o.offset + o.width > from);
   const furniture = useMemo(() => {
     const kit = new Kit();
-    addFurniture(kit, plan.furniture);
+    addFurniture(kit, plan.furniture, plan);
     return kit.build();
   }, [plan]);
   useEffect(
@@ -125,6 +129,7 @@ function GeneratedHome({ plan, place, glassTower }: { plan: FloorPlanTemplate; p
       ))}
       <group visible={furnished}>
         <Merged parts={furniture} />
+        <RoomMirrors plan={plan} />
         {plan.walls.flatMap((wall) =>
           (wall.accents ?? []).map((accent, i) => isFree(wall, accent) && <Accent key={`${wall.id}${i}`} wall={wall} accent={accent} />),
         )}

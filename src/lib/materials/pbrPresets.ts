@@ -3,7 +3,7 @@
 import { coveWash } from "./coveWash";
 import { withoutLights } from "./withoutLights";
 import { useTexture } from "@react-three/drei";
-import { honedRoughness, wovenHeight } from "./proceduralTextures";
+import { honedRoughness, limewash, SLAB, tiles, wovenHeight } from "./proceduralTextures";
 import {
   AdditiveBlending,
   CanvasTexture,
@@ -44,7 +44,7 @@ const TEXTURED = {
   marble: { id: "carrara_marble", maps: ["diff"], size: 4.8, color: "#f4f1ec", roughness: 0.16 },
   oak: { id: "laminate_floor_02", maps: ["diff", "nor", "arm"], size: 2, color: [1.75, 1.59, 1.43], roughness: 0.9, normal: 0.4 },
   oakPanel: { id: "oak_veneer_01", maps: ["diff", "nor", "arm"], size: 1.2, color: [1.61, 1.65, 1.86], roughness: 0.95, normal: 0.2 },
-  stone: { id: "honed_limestone", maps: ["diff"], size: 4.8, color: "#ffffff", roughness: 0.42 },
+  stone: { id: "honed_limestone", maps: ["diff"], size: 4.8, color: "#e3dbce", roughness: 0.42 },
   // The deck photo is almost pure red, so only its relief is used.
   deck: { id: "wood_floor_deck", maps: ["nor", "arm"], size: 2, color: "#a88d70", roughness: 1, normal: 0.8, env: 0.7 },
   plaster: { id: "painted_plaster_wall", maps: ["nor", "arm"], size: 1.6, color: "#f3efe8", roughness: 0.96, normal: 0.4 },
@@ -53,6 +53,9 @@ const TEXTURED = {
 
 type TexturedName = keyof typeof TEXTURED;
 const PRESETS = Object.entries(TEXTURED) as [TexturedName, TexturedPreset][];
+
+/** Slabs along each side of the marble picture. */
+const SLABS = 4;
 
 const URLS = Object.fromEntries(
   PRESETS.flatMap(([name, p]) => p.maps.map((map) => [`${name}_${map}`, `${DIR}/${p.id}/${map}.jpg`])),
@@ -65,17 +68,6 @@ function repeat(texture: Texture, size: number, srgb = false) {
   if (srgb) texture.colorSpace = SRGBColorSpace;
   texture.needsUpdate = true;
   return texture;
-}
-
-function tileTexture() {
-  const canvas = document.createElement("canvas");
-  canvas.width = canvas.height = 512;
-  const ctx = canvas.getContext("2d")!;
-  ctx.fillStyle = "#8f8b85";
-  ctx.fillRect(0, 0, 512, 512);
-  ctx.fillStyle = "#dedbd5";
-  ctx.fillRect(3, 3, 506, 506);
-  return repeat(new CanvasTexture(canvas), 0.6, true);
 }
 
 /** Brightest along the bottom edge, fading upwards and towards the ends. */
@@ -94,6 +86,20 @@ function washTexture() {
   const texture = new CanvasTexture(canvas);
   texture.colorSpace = SRGBColorSpace;
   return texture;
+}
+
+/** Alpha falling away from the top edge. */
+function shadeTexture() {
+  const canvas = document.createElement("canvas");
+  canvas.width = 4;
+  canvas.height = 128;
+  const ctx = canvas.getContext("2d")!;
+  for (let y = 0; y < 128; y++) {
+    const v = Math.round(255 * (1 - y / 127) ** 2.2);
+    ctx.fillStyle = `rgb(${v},${v},${v})`;
+    ctx.fillRect(0, y, 4, 1);
+  }
+  return new CanvasTexture(canvas);
 }
 
 /** Shifts the texture for each instance, so repeated slats don't share identical grain. */
@@ -135,6 +141,8 @@ function buildMaterials(t: Record<string, Texture>) {
     }),
   ) as Record<TexturedName, MeshStandardMaterial>;
   varyByInstance(textured.oakPanel);
+  // Hand-applied paint is never quite one colour, which is what gives a long wall depth.
+  textured.plaster.map = limewash(3.1);
   // Shadow maps normally record only the far side of a wall, which lets sun leak in at corners.
   textured.plaster.shadowSide = DoubleSide;
   for (const name of ["stone", "marble"] as const) {
@@ -162,6 +170,16 @@ function buildMaterials(t: Record<string, Texture>) {
       bumpScale: 1.1,
     });
   const weave = wovenHeight(0.4);
+  // Kitchen and vanity tops: the marble cut in slabs large enough for one to cover a whole top.
+  const worktop = textured.marble.clone();
+  worktop.name = "worktop";
+  for (const map of ["map", "roughnessMap"] as const) {
+    worktop[map] = textured.marble[map]!.clone();
+    worktop[map].repeat.setScalar(1 / (SLABS * SLAB));
+  }
+  const floorTile = tiles({ meters: 2.4, columns: 4, rows: 4, joint: 0.004, colour: "#c9c2b7", grout: "#8d867c", vary: 0.05, vein: 0.1, seed: 31 });
+  const wallTile = tiles({ meters: 2.4, columns: 4, rows: 2, joint: 0.004, colour: "#e6ddcf", grout: "#b3a899", vary: 0.04, vein: 0.14, seed: 47 });
+  const fingerTile = tiles({ meters: 0.72, columns: 16, rows: 4, joint: 0.003, colour: "#5f7078", grout: "#87908f", vary: 0.13, vein: 0, seed: 53, rounded: true });
   // Room lamps stand in for whole fixtures and hang just below the ceiling, where they would burn
   // a white spot into it. Ceilings are lit by the sky and their own coves instead.
   const ceiling = withoutLights(textured.plaster.clone(), "POINT");
@@ -199,7 +217,23 @@ function buildMaterials(t: Record<string, Texture>) {
       blending: AdditiveBlending,
       depthWrite: false,
     }),
-    tile: new MeshStandardMaterial({ name: "tile", map: tileTexture(), roughness: 0.28 }),
+    tile: new MeshStandardMaterial({ name: "tile", ...floorTile, bumpScale: 1.5, roughness: 0.38 }),
+    /** Large stone-look tiles for bathroom walls. */
+    wallTile: new MeshStandardMaterial({ name: "wallTile", ...wallTile, bumpScale: 1.5, roughness: 0.3 }),
+    /** Slender hand-glazed tiles, stacked upright. */
+    fingerTile: new MeshStandardMaterial({ name: "fingerTile", ...fingerTile, bumpScale: 0.7, roughness: 0.22 }),
+    worktop,
+    /** Painted frames on walls. They cast no shadows: from so fine an edge those only flicker. */
+    moulding: new MeshStandardMaterial({ name: "moulding", color: "#ebe5db", roughness: 0.8 }),
+    /** Soft shade in corners and under edges, darkest along its top. Painted, like `warmWash`. */
+    shade: new MeshBasicMaterial({ name: "shade", color: "#3b3027", alphaMap: shadeTexture(), transparent: true, opacity: 0.3, depthWrite: false }),
+    /** Drinking glasses. */
+    crystal: new MeshStandardMaterial({ name: "crystal", color: "#ffffff", roughness: 0.02, envMapIntensity: 2.5, transparent: true, opacity: 0.24, side: DoubleSide, depthWrite: false }),
+    /** Heavy curtains and blinds. */
+    drape: new MeshStandardMaterial({ name: "drape", color: "#cfc3b1", roughness: 0.95, side: DoubleSide, bumpMap: threads, bumpScale: 0.6 }),
+    leaf: new MeshStandardMaterial({ name: "leaf", color: "#5f7a4e", roughness: 0.5, side: DoubleSide }),
+    /** Unglazed stoneware, for pots and vases. */
+    clay: new MeshStandardMaterial({ name: "clay", color: "#b59c82", roughness: 0.85 }),
     brass: new MeshStandardMaterial({
       name: "brass",
       color: "#b08d57",

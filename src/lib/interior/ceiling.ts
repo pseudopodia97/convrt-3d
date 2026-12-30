@@ -3,6 +3,7 @@ import { BufferAttribute, BufferGeometry } from "three";
 import { polygonArea, pointInPolygon } from "@/lib/geometry/polygon";
 import type { FloorPlanTemplate, RoomDefinition, Vec2 } from "@/types/project";
 import { Kit } from "./kit";
+import { ceilingHeight } from "./space";
 
 type Box = [x0: number, y0: number, x1: number, y1: number];
 
@@ -89,18 +90,49 @@ function addDownlights(kit: Kit, room: RoomDefinition, height: number) {
   }
 }
 
+/** The part of a main room's ceiling that is raised and lit, if the room is large enough. */
+function trayOf(room: RoomDefinition): Box | null {
+  const box = room.roomType === "BATHROOM" || room.roomType === "BALCONY" ? null : largestBox(room.polygon);
+  if (!box || Math.min(box[2] - box[0], box[3] - box[1]) < TRAY_FROM) return null;
+  return [box[0] + BORDER, box[1] + BORDER, box[2] - BORDER, box[3] - BORDER];
+}
+
+/** Height of the ceiling over a point, for things that hang from it. */
+export function ceilingOver(plan: FloorPlanTemplate, at: Vec2) {
+  const room = plan.rooms.find((r) => pointInPolygon(at, r.polygon));
+  const tray = room && trayOf(room);
+  const under = tray && at[0] > tray[0] && at[0] < tray[2] && at[1] > tray[1] && at[1] < tray[3];
+  return ceilingHeight(plan.walls) + (under ? RECESS : 0);
+}
+
+const SOFFIT = 0.06;
+
+/** Boarded soffit over a balcony, held back from the tower's edge, with recessed lights. */
+function addSoffit(kit: Kit, room: RoomDefinition, height: number) {
+  const box = largestBox(room.polygon);
+  if (!box) return;
+  const [x0, y0, x1, y1] = [box[0] + 0.16, box[1] + 0.16, box[2] - 0.16, box[3] - 0.16];
+  kit.box("slatBacking", [x1 - x0, 0.02, y1 - y0], [(x0 + x1) / 2, height - 0.01, (y0 + y1) / 2]);
+  const boards = Math.max(1, Math.round((y1 - y0) / 0.13));
+  for (let i = 0; i < boards; i++) {
+    const w = (y1 - y0) / boards;
+    kit.box("oakPanel", [x1 - x0, 0.02, w - 0.008], [(x0 + x1) / 2, height - 0.03, y0 + (i + 0.5) * w]);
+  }
+  addDownlights(kit, room, height - SOFFIT + 0.02);
+}
+
 /** Ceilings for every indoor room, in plan coordinates: lit trays in the main rooms, flat elsewhere. */
 export function buildCeilings(plan: FloorPlanTemplate) {
   // Just below the wall tops, so the two never flicker against each other.
-  const height = Math.max(...plan.walls.map((w) => w.height)) - 0.002;
+  const height = ceilingHeight(plan.walls) - 0.002;
   const kit = new Kit();
   for (const room of plan.rooms) {
-    if (room.roomType === "BALCONY" || polygonArea(room.polygon) < 0.1) continue;
-    const box = largestBox(room.polygon);
-    const tray =
-      box && room.roomType !== "BATHROOM" && Math.min(box[2] - box[0], box[3] - box[1]) >= TRAY_FROM
-        ? ([box[0] + BORDER, box[1] + BORDER, box[2] - BORDER, box[3] - BORDER] as Box)
-        : null;
+    if (polygonArea(room.polygon) < 0.1) continue;
+    if (room.roomType === "BALCONY") {
+      addSoffit(kit, room, height);
+      continue;
+    }
+    const tray = trayOf(room);
     kit.add("ceiling", flatCeiling(room.polygon, tray), [0, height, 0]);
     if (tray) addTray(kit, tray, height);
     else addDownlights(kit, room, height);

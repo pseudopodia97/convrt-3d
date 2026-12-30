@@ -85,8 +85,12 @@ function limestone(x, y) {
   const v = y / SIZE;
   const cloud = fbm(u, v, 8, 6, 101);
   const grain = fbm(u, v, 256, 3, 151);
-  const k = 0.5 + cloud * 0.6 + grain * 0.35 - joint(x, y, SLABS, 2) * 0.7;
-  return [mix(224, 245, k), mix(219, 242, k), mix(211, 236, k)];
+  // Each slab is a shade of its own, with darker flecks where the stone is open.
+  const step = SIZE / SLABS;
+  const slab = hash(Math.floor(x / step), Math.floor(y / step), 9) - 0.5;
+  const fleck = smooth(0.18, 0.4, fbm(u, v, 96, 3, 171)) * 0.5;
+  const k = 0.5 + cloud * 1.1 + grain * 0.5 + slab * 0.55 - fleck - joint(x, y, SLABS, 2.6) * 1.8;
+  return [mix(222, 245, k), mix(216, 241, k), mix(206, 234, k)];
 }
 
 async function bake(name, shade) {

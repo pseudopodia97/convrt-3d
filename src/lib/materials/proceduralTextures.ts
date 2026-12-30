@@ -1,5 +1,8 @@
 import { CanvasTexture, RepeatWrapping, SRGBColorSpace } from "three";
 
+/** Size in meters of the marble slabs that worktops are cut from. */
+export const SLAB = 3;
+
 /** Small seeded generator, so every load draws the same texture. */
 export function seeded(seed: number) {
   let s = seed >>> 0;
@@ -70,6 +73,85 @@ export function wovenHeight(meters: number) {
     const strands = 0.88 + 0.12 * Math.sin(across * Math.PI * 6);
     return Math.min(1, loop * strands * (0.72 + 0.28 * wobble(x / size, y / size)));
   });
+}
+
+/** Colour multiplier for painted plaster: broad, faint clouds with finer brushwork over them. */
+export function limewash(meters: number) {
+  const random = seeded(17);
+  const layers = [3, 7, 17, 61].map((period) => tilingNoise(period, random));
+  const weights = [0.45, 0.28, 0.17, 0.1];
+  const size = 512;
+  const texture = greyTexture(size, meters, (x, y) => 0.88 + 0.12 * layers.reduce((sum, n, i) => sum + weights[i] * n(x / size, y / size), 0));
+  // Shade in paint is warm, not grey.
+  const ctx = texture.image.getContext("2d")!;
+  ctx.globalCompositeOperation = "multiply";
+  ctx.fillStyle = "#fffaf0";
+  ctx.fillRect(0, 0, size, size);
+  texture.colorSpace = SRGBColorSpace;
+  return texture;
+}
+
+interface TileOptions {
+  /** Size of the whole picture in meters, and the tiles across and down it. */
+  meters: number;
+  columns: number;
+  rows: number;
+  /** Width of the grout in meters. */
+  joint: number;
+  colour: string;
+  grout: string;
+  /** How much tiles differ from each other, and how strongly each is veined, from 0 to 1. */
+  vary: number;
+  vein: number;
+  seed: number;
+  /** Pillowed faces and staggered columns, as on small glazed tiles. */
+  rounded?: boolean;
+}
+
+/** Colour and height of a tiled surface. No two tiles have the same shade or veins. */
+export function tiles({ meters, columns, rows, joint, colour, grout, vary, vein, seed, rounded = false }: TileOptions) {
+  const size = 1024;
+  const random = seeded(seed);
+  const shades = Array.from({ length: columns * rows }, () => ({ light: 1 + (random() - 0.5) * 2 * vary, u: random(), v: random() }));
+  const noise = [2, 5, 13, 41].map((period) => tilingNoise(period, random));
+  const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+  const [face, gap] = [rgb(colour), rgb(grout)];
+  const [colours, heights] = [0, 1].map(() => {
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = size;
+    const ctx = canvas.getContext("2d")!;
+    return { canvas, ctx, image: ctx.createImageData(size, size) };
+  });
+  const [w, h] = [meters / columns, meters / rows];
+  for (let i = 0; i < size * size; i++) {
+    const x = (((i % size) + 0.5) / size) * meters;
+    const column = Math.floor(x / w);
+    const y = ((Math.floor(i / size) + 0.5) / size) * meters + (rounded && column % 2 ? h / 2 : 0);
+    const row = Math.floor(y / h) % rows;
+    const [dx, dy] = [x - column * w, (y % h)];
+    const edge = Math.min(dx, w - dx, dy, h - dy) - joint / 2;
+    const tile = shades[row * columns + column];
+    // Each tile shows a different part of the same bed of stone, its veins running along it.
+    const at = (k: number, sx: number, sy: number) => noise[k]((tile.u + dx * sx) % 1, (tile.v + dy * sy) % 1);
+    const stone = at(0, 0.5, 0.9) * 0.3 + at(1, 0.4, 1) * 0.3 + at(2, 0.3, 1) * 0.25 + at(3, 0.3, 1) * 0.15;
+    const light = tile.light * (1 + (stone - 0.5) * 2 * vein);
+    const solid = Math.min(1, Math.max(0, edge / (meters / size) + 0.5));
+    for (let c = 0; c < 3; c++) colours.image.data[i * 4 + c] = gap[c] + (face[c] * light - gap[c]) * solid;
+    const pillow = rounded ? Math.min(1, Math.max(0, edge) / (w * 0.32)) ** 0.5 : 1;
+    const height = 255 * solid * (0.35 + 0.65 * pillow);
+    heights.image.data.set([height, height, height, 255], i * 4);
+    colours.image.data[i * 4 + 3] = 255;
+  }
+  const finish = ({ canvas, ctx, image }: typeof colours, srgb: boolean) => {
+    ctx.putImageData(image, 0, 0);
+    const texture = new CanvasTexture(canvas);
+    texture.wrapS = texture.wrapT = RepeatWrapping;
+    texture.repeat.setScalar(1 / meters);
+    texture.anisotropy = 8;
+    if (srgb) texture.colorSpace = SRGBColorSpace;
+    return texture;
+  };
+  return { map: finish(colours, true), bumpMap: finish(heights, false) };
 }
 
 /** Layered abstract brushwork in the project palette. Returns the colour canvas. */
