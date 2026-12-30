@@ -25,7 +25,7 @@ export function UnitInspector({ project }: { project: TowerProject }) {
   const finish = useViewerStore((s) => s.finishPreset);
   const furnished = useViewerStore((s) => s.showFurniture);
   const sizes = useViewerStore((s) => s.showDimensions);
-  const { leaveHome, setActiveRoom, setFinish, setShowFurniture, setShowDimensions, setBooking } =
+  const { leaveHome, setHomeView, setActiveRoom, setFinish, setShowFurniture, setShowDimensions, setBooking } =
     useViewerStore.getState();
 
   useEffect(() => {
@@ -130,11 +130,19 @@ export function UnitInspector({ project }: { project: TowerProject }) {
           </ul>
         </div>
       </div>
-      <div className="border-t border-line p-4">
+      <div className="flex gap-2 border-t border-line p-4">
+        <button
+          type="button"
+          disabled={!open}
+          onClick={() => setHomeView("WALK", activeRoom ?? undefined)}
+          className="flex-1 rounded-full border border-line py-3 text-sm transition-colors hover:border-gold/60 disabled:opacity-50"
+        >
+          Walk inside
+        </button>
         <button
           type="button"
           onClick={() => setBooking({ unitId: unit.unitId })}
-          className="champagne w-full justify-center py-3"
+          className="champagne flex-1 justify-center py-3"
         >
           {unit.status === "AVAILABLE" ? "Book Now" : "Ask about this home"}
         </button>

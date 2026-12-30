@@ -9,6 +9,12 @@ export interface FlightRequest {
   look?: FlightLook;
   /** Longest the flight may take, in seconds, unless the view would then turn too fast. */
   longest?: number;
+  /** Glides in over the last few meters, for a long flight that ends in a small space. */
+  arrive?: boolean;
+  /** Dips to black instead of flying, for places with no way through. */
+  cut?: boolean;
+  /** A press or scroll stops it. Flights round the tower always allow this. */
+  free?: boolean;
 }
 
 export interface CameraApi {
@@ -17,6 +23,10 @@ export interface CameraApi {
   hold: (onStill: () => void) => void;
   /** Current camera position, for callers that choose a route. */
   position: () => Vec3;
+  /** Moves the camera and its target together, in meters. */
+  shift: (x: number, z: number) => void;
+  /** Turns the view, in radians. */
+  turn: (angle: number) => void;
 }
 
 let current: CameraApi | null = null;

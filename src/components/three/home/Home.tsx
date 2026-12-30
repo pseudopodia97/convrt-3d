@@ -1,11 +1,12 @@
 "use client";
 
 import { ContactShadows, useGLTF } from "@react-three/drei";
-import type { ThreeEvent } from "@react-three/fiber";
+import { useFrame } from "@react-three/fiber";
 import { Component, Suspense, useEffect, useMemo, useRef, type ReactNode } from "react";
-import { Mesh, type BufferGeometry, type Material } from "three";
-import { pointInPolygon } from "@/lib/geometry/polygon";
+import { Mesh, type BufferGeometry, type Group, type Material } from "three";
 import { fitOpenings, onWall, type HomePlace } from "@/lib/geometry/homePlacement";
+import type { WalkGrid } from "@/lib/geometry/walkGrid";
+import { buildCeilings } from "@/lib/interior/ceiling";
 import { addFurniture, MODELS } from "@/lib/interior/furniture";
 import { Kit, type MaterialName } from "@/lib/interior/kit";
 import { buildShell } from "@/lib/interior/shell";
@@ -13,9 +14,11 @@ import { preloadPbrTextures, usePbrMaterials, type PbrMaterials } from "@/lib/ma
 import { useViewerStore, type FinishPreset } from "@/store/useViewerStore";
 import type { FacadeStyle, FloorPlanTemplate, FurnitureItem, RoomDefinition, Wall, WallAccent } from "@/types/project";
 import { FramedArt } from "../decor/FramedArt";
+import { interior } from "../interior";
 import { SlatWall } from "../millwork/SlatWall";
 import { DimensionLines, RoomHotspots } from "./RoomHotspots";
 import { RoomLamps } from "./RoomLamps";
+import { Walker } from "./Walker";
 
 const DRACO = "/assets/draco/";
 const modelUrl = (id: string) => `/assets/models/${id}/${id}.gltf`;
@@ -157,32 +160,33 @@ function Ready({ onReady }: { onReady: () => void }) {
   return null;
 }
 
-/** Invisible sheet at floor level: double-clicking a room closes in on it. */
-function RoomPicker({ plan, place }: { plan: FloorPlanTemplate; place: HomePlace }) {
-  const sheet = useRef<Mesh>(null);
-  const [cx, cy] = place.planCentre;
-  const pick = (e: ThreeEvent<MouseEvent>) => {
-    if (!sheet.current || useViewerStore.getState().isTransitioning) return;
-    const { x, y } = sheet.current.worldToLocal(e.point.clone());
-    // The sheet lies on its back, so its own Y runs against the plan's.
-    const room = plan.rooms.find((r) => pointInPolygon([cx + x, cy - y], r.polygon));
-    if (room) useViewerStore.getState().setActiveRoom(room.id);
-  };
+/** Ceilings, with everything lifted away while the home is seen from above. */
+function Ceilings({ plan }: { plan: FloorPlanTemplate }) {
+  const roof = useRef<Group>(null);
+  const parts = useMemo(() => buildCeilings(plan), [plan]);
+  useEffect(() => () => parts.forEach(({ geometry }) => geometry.dispose()), [parts]);
+  useFrame(() => {
+    if (!roof.current) return;
+    roof.current.visible = interior.walk > 0.02;
+    roof.current.position.y = (1 - interior.walk) * 14;
+  });
   return (
-    <mesh ref={sheet} position={[cx, 0, cy]} rotation-x={-Math.PI / 2} visible={false} onDoubleClick={pick}>
-      <planeGeometry args={[place.width + 8, place.depth + 8]} />
-    </mesh>
+    <group ref={roof}>
+      <Merged parts={parts} />
+    </group>
   );
 }
 
 /** One furnished home in plan coordinates. Calls `onReady` once every texture and model is in. */
-export function Home({ plan, place, facade, onReady }: {
+export function Home({ plan, place, grid, facade, onReady }: {
   plan: FloorPlanTemplate;
   place: HomePlace;
+  grid: WalkGrid;
   facade: FacadeStyle;
   onReady: () => void;
 }) {
   const open = useViewerStore((s) => s.homeOpen);
+  const fromAbove = useViewerStore((s) => s.homeView === "PLAN");
   const sizes = useViewerStore((s) => s.showDimensions);
   const furnished = useViewerStore((s) => s.showFurniture);
   const [cx, cy] = place.planCentre;
@@ -201,6 +205,7 @@ export function Home({ plan, place, facade, onReady }: {
         ) : (
           generated
         )}
+        {!plan.customInteriorGlbUrl && <Ceilings plan={plan} />}
         {open && (
           <ContactShadows
             key={String(furnished)}
@@ -214,11 +219,11 @@ export function Home({ plan, place, facade, onReady }: {
             frames={1}
           />
         )}
-        {open && sizes && <DimensionLines {...bounds} front={front} />}
+        {open && fromAbove && sizes && <DimensionLines {...bounds} front={front} />}
         <Ready onReady={onReady} />
       </Suspense>
-      {open && <RoomPicker plan={plan} place={place} />}
-      {open && <RoomHotspots plan={plan} />}
+      {open && <Walker place={place} grid={grid} />}
+      {open && fromAbove && <RoomHotspots plan={plan} />}
     </>
   );
 }

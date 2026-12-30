@@ -35,15 +35,19 @@ interface Flight {
   to: CameraPose;
   progress: { t: number };
   tween: gsap.core.Tween;
+  free: boolean;
   /** Being eased to a stop. */
   held?: gsap.core.Tween;
 }
+
+/** Quick over the distance, then slow: covers the last twentieth in a third of the time. */
+const arriving = (t: number) => 1 - (1 - t ** 1.6) ** 4;
 
 /** Seconds a held flight takes to stop. */
 const HOLD = 0.3;
 
 /** Nearest visible distance. A larger value outdoors keeps far surfaces from flickering. */
-const NEAR: Record<ViewMode, number> = { TOWER: 1, DOLLHOUSE: 0.2, ROOM: 0.04 };
+const NEAR: Record<ViewMode, number> = { TOWER: 1, DOLLHOUSE: 0.2, ROOM: 0.08 };
 
 export interface OrbitLimits {
   min: number;
@@ -143,6 +147,9 @@ export function CameraRig({ initialPose, initialMode, towerOrbit }: CameraRigPro
         // subject, or it would look past the tower, so push the target out to the same distance.
         const reach = position.distanceTo(new Vector3(...flight.current.to.target));
         target.sub(position).setLength(reach).add(position);
+      } else if (useViewerStore.getState().viewMode === "ROOM") {
+        // Looking round a room turns about a point just ahead of the eye, too near to fly from.
+        target.sub(position).setLength(3).add(position);
       }
       return { position: position.toArray() as Vec3, target: target.toArray() as Vec3 };
     };
@@ -154,7 +161,7 @@ export function CameraRig({ initialPose, initialMode, towerOrbit }: CameraRigPro
       flight.current = null;
     };
 
-    const fly = ({ to, mode, waypoints = [], look, longest }: FlightRequest) => {
+    const fly = ({ to, mode, waypoints = [], look, longest, arrive, cut, free = false }: FlightRequest) => {
       const from = currentPose();
       const interrupted = flight.current !== null && !flight.current.held;
       drop();
@@ -165,7 +172,7 @@ export function CameraRig({ initialPose, initialMode, towerOrbit }: CameraRigPro
       // Set at take-off, so the backdrop changes during the flight.
       setViewMode(mode);
 
-      if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      if (cut || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
         fade = gsap
           .timeline()
           .to(domElement, { opacity: 0, duration: 0.18 })
@@ -178,12 +185,13 @@ export function CameraRig({ initialPose, initialMode, towerOrbit }: CameraRigPro
       const path = buildCameraPath(from, waypoints, to, look);
       const progress = { t: 0 };
       // A redirected flight is already moving, so it skips the slow start.
-      const ease = gsap.parseEase(interrupted ? "sine.out" : "sine.inOut");
+      const ease = arrive ? arriving : gsap.parseEase(interrupted ? "sine.out" : "sine.inOut");
       flight.current = {
         path,
         mode,
         to,
         progress,
+        free,
         tween: gsap.to(progress, {
           t: 1,
           duration: flightDuration(path, ease, longest),
@@ -199,13 +207,13 @@ export function CameraRig({ initialPose, initialMode, towerOrbit }: CameraRigPro
       f.held = gsap.to(f.tween, { timeScale: 0, duration: HOLD, ease: "none", onComplete: onStill });
     };
 
-    // Pressing or scrolling during a flight round the tower hands the camera straight back.
+    // Pressing or scrolling during a flight round the tower, or a walk, hands the camera straight back.
     const takeOver = () => {
       const f = flight.current;
-      if (!f || f.held || f.mode !== "TOWER" || interior.open > 0) return;
+      if (!f || f.held || !(f.free || (f.mode === "TOWER" && interior.open === 0))) return;
       const pose = currentPose();
       drop();
-      settle(pose, "TOWER");
+      settle(pose, f.mode);
     };
     const down = (e: PointerEvent) => {
       takeOver();
@@ -218,7 +226,16 @@ export function CameraRig({ initialPose, initialMode, towerOrbit }: CameraRigPro
     domElement.addEventListener("wheel", takeOver, options);
 
     settle(start.current.pose, start.current.mode);
-    const unregister = registerCamera({ fly, hold, position: () => currentPose().position });
+    const unregister = registerCamera({
+      fly,
+      hold,
+      position: () => currentPose().position,
+      shift: (x, z) => {
+        const at = c.getTarget(new Vector3());
+        void c.moveTo(at.x + x, at.y, at.z + z, false);
+      },
+      turn: (angle) => void c.rotate(angle, 0, false),
+    });
 
     settleRef.current = settle;
     return () => {

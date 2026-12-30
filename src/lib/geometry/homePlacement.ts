@@ -90,3 +90,37 @@ export function fitOpenings(plan: FloorPlanTemplate, place: HomePlace, glassTowe
     return [{ ...o, sillHeight, height: FULL_HEAD - sillHeight }];
   });
 }
+
+/** Turns a world position into a plan position. */
+export function worldToHome({ centre, angle, planCentre }: HomePlace, [x, , z]: Vec3): Vec2 {
+  const [du, dv] = [x - centre[0], z - centre[2]];
+  const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
+  return [planCentre[0] + du * cos - dv * sin, planCentre[1] + du * sin + dv * cos];
+}
+
+/** Doorways at least this wide get sliding glass instead of a swinging leaf. */
+export const SLIDING = 1.6;
+/** How much of its own width the open panel slides back. */
+export const SLID = 0.86;
+export const slidingPanels = (width: number) => Math.max(2, Math.round(width / 1.2));
+
+/** The stretch of wall, from its start, that a doorway leaves open to walk through. */
+export function passage(o: Opening): [from: number, to: number] {
+  const to = o.offset + o.width;
+  if (o.width < SLIDING) return [o.offset, to];
+  return [to - (o.width / slidingPanels(o.width)) * SLID, to];
+}
+
+/**
+ * How far a door's leaf stands open, in radians about its hinge at the opening's start: positive
+ * swings to the wall's left. Leaves open into the room, not the hall. The front door stays shut.
+ */
+export function doorSwing(plan: FloorPlanTemplate, wall: Wall, o: Opening): number {
+  const roomOn = (left: number) => {
+    const p = onWall(wall, o.offset + o.width / 2, left);
+    return plan.rooms.find((r) => r.roomType !== "BALCONY" && pointInPolygon(p, r.polygon));
+  };
+  const [left, right] = [roomOn(0.4), roomOn(-0.4)];
+  if (!left || !right) return 0;
+  return left.roomType !== "LIVING" ? 1.4 : -1.4;
+}

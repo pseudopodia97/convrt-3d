@@ -18,7 +18,7 @@ import {
 } from "three";
 import { HDRLoader } from "three/examples/jsm/loaders/HDRLoader.js";
 import { sunPosition, type LightingPreset } from "@/lib/geometry/sunPosition";
-import { useViewerStore } from "@/store/useViewerStore";
+import { useViewerStore, type ViewMode } from "@/store/useViewerStore";
 import { interior, SWAP } from "./interior";
 
 interface HdriPreset {
@@ -52,6 +52,8 @@ const OPEN_ROOF_SUN = 0.6;
  * these levels are kept low to leave the work to the fixtures.
  */
 const OUTDOOR_SKY: Record<LightingPreset, number> = { DAY: 1.7, GOLDEN_HOUR: 1.9, NIGHT: 0.5 };
+/** Under a ceiling the sun only reaches a patch of floor, so its bounce has to come from here. */
+const CEILING_SKY: Record<LightingPreset, number> = { DAY: 2.1, GOLDEN_HOUR: 1.5, NIGHT: 1 };
 /** Bounced room light has no place outside, and at night it would grey out the whole city. */
 const OUTDOOR_FILL: Record<LightingPreset, number> = { DAY: 0.35, GOLDEN_HOUR: 0.3, NIGHT: 0.05 };
 /** Low sun hits a facade square on, so it needs holding back to keep pale slabs from glowing. */
@@ -121,6 +123,12 @@ function HdriSource({ preset, onReady }: { preset: LightingPreset; onReady: (h: 
   return null;
 }
 
+/** Which light levels apply: a flight in or out of a home changes them at the window, not at take-off. */
+function lightingMode(viewMode: ViewMode): ViewMode {
+  if (interior.open === 0 || viewMode === "DOLLHOUSE") return viewMode;
+  return interior.indoors || interior.walk < 0.5 ? "ROOM" : "TOWER";
+}
+
 interface SceneEnvironmentProps {
   /** Half-width in meters of the area that receives sun shadows. */
   shadowRadius?: number;
@@ -151,7 +159,8 @@ export function SceneEnvironment({ shadowRadius = 12, shadowCenterY = 0 }: Scene
   }, [scene]);
 
   useFrame(({ scene }, delta) => {
-    const { sunHour, site, viewMode, lightingPreset } = useViewerStore.getState();
+    const { sunHour, site, viewMode: view, lightingPreset } = useViewerStore.getState();
+    const viewMode = lightingMode(view);
     const l = live.current;
     const dt = Math.min(delta, 0.1);
 
@@ -160,7 +169,7 @@ export function SceneEnvironment({ shadowRadius = 12, shadowCenterY = 0 }: Scene
 
     const sunLevel = { TOWER: OUTDOOR_SUN[lightingPreset], DOLLHOUSE: OPEN_ROOF_SUN, ROOM: 1 }[viewMode];
     easing.damp(l, "roof", sunLevel, 0.5, dt);
-    easing.damp(l, "sky", viewMode === "TOWER" ? OUTDOOR_SKY[lightingPreset] : 1, 0.5, dt);
+    easing.damp(l, "sky", viewMode === "TOWER" ? OUTDOOR_SKY[lightingPreset] : interior.walk > 0.5 ? CEILING_SKY[lightingPreset] : 1, 0.5, dt);
     if (sun.current) {
       const high = MathUtils.smoothstep(elevationDeg, 4, 35);
       // Shadows cover the whole tower, or closely fit the home that has been opened.

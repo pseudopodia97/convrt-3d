@@ -7,6 +7,10 @@ import { Vector3 } from "three";
 export const interior = {
   /** 0 shows the whole tower, 1 only the home. */
   open: 0,
+  /** 0 shows the home from above with everything else gone, 1 from inside with the city around it. */
+  walk: 0,
+  /** Whether the camera is within the opened home's walls. */
+  indoors: false,
   centre: new Vector3(),
   /** Half-width of the area that needs shadows. */
   radius: 14,

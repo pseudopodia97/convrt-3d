@@ -6,6 +6,7 @@ import { FloorPanel } from "./FloorPanel";
 import { LightingControls } from "./LightingControls";
 import { BookingDialog } from "./BookingDialog";
 import { MoveHint } from "./MoveHint";
+import { RoomHud, RoomList } from "./RoomHud";
 import { TopBar } from "./TopBar";
 import { TowerFilterBar } from "./TowerFilterBar";
 import { UnitInspector } from "./UnitInspector";
@@ -13,6 +14,7 @@ import { UnitInspector } from "./UnitInspector";
 export function TowerHud({ project }: { project: TowerProject }) {
   const floorOpen = useViewerStore((s) => s.selectedFloor !== null);
   const inHome = useViewerStore((s) => s.selectedUnitId !== null);
+  const walking = useViewerStore((s) => s.selectedUnitId !== null && s.homeView === "WALK");
   const { units, homes, location } = project;
   const available = units.filter((u) => u.status === "AVAILABLE").length;
   const sizes = [...new Set(homes.map((h) => h.bhkLabel))].sort().join(" and ");
@@ -24,16 +26,17 @@ export function TowerHud({ project }: { project: TowerProject }) {
       />
       <div className="flex min-h-0 flex-1 flex-col justify-end sm:justify-start">
         <FloorPanel project={project} />
-        <UnitInspector project={project} />
+        {walking ? <RoomList project={project} /> : <UnitInspector project={project} />}
       </div>
       <div className="flex">
-        <MoveHint />
+        {!walking && <MoveHint />}
       </div>
       {/* On phones and low screens the open panel takes this space. */}
       <div
-        className={`flex flex-wrap items-end justify-between gap-3 *:pointer-events-auto ${floorOpen || inHome ? "max-sm:hidden short:hidden" : ""}`}
+        className={`flex flex-wrap items-end justify-between gap-3 *:pointer-events-auto ${(floorOpen || inHome) && !walking ? "max-sm:hidden short:hidden" : ""}`}
       >
         {!inHome && <TowerFilterBar project={project} />}
+        {walking && <RoomHud project={project} />}
         <LightingControls sunPath={!inHome} />
       </div>
       <BookingDialog slug={project.slug} projectName={project.name} />

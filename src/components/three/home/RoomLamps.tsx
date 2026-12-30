@@ -8,6 +8,7 @@ import type { LightingPreset } from "@/lib/geometry/sunPosition";
 import { polygonArea } from "@/lib/geometry/polygon";
 import { useViewerStore } from "@/store/useViewerStore";
 import type { FloorPlanTemplate, RoomDefinition, Vec3 } from "@/types/project";
+import { interior } from "../interior";
 import { UnderCabinetLight } from "../lighting/RoomLights";
 
 /** Always this many, so every home shares one set of compiled materials. */
@@ -15,6 +16,8 @@ const LAMPS = 6;
 const SPOTS = 2;
 const LAMP: Record<LightingPreset, number> = { DAY: 1, GOLDEN_HOUR: 3.2, NIGHT: 5.5 };
 const SPOT: Record<LightingPreset, number> = { DAY: 3, GOLDEN_HOUR: 9, NIGHT: 14 };
+/** With the ceilings on, daylight no longer falls in from above, so lamps make up for it. */
+const CEILING_LAMP: Record<LightingPreset, number> = { DAY: 4, GOLDEN_HOUR: 4, NIGHT: 5.5 };
 const SHADOW_FRAMES = 4;
 
 /** Middle of a room's label point, which is always inside it, even in an L-shaped room. */
@@ -46,7 +49,7 @@ export function RoomLamps({ plan, furnished }: { plan: FloorPlanTemplate; furnis
     const redraw = d.frames < SHADOW_FRAMES;
     lamps.current.forEach((light, i) => {
       if (!light) return;
-      easing.damp(light, "intensity", main[i] ? LAMP[lightingPreset] : 0, 0.4, dt);
+      easing.damp(light, "intensity", main[i] ? (interior.walk > 0.5 ? CEILING_LAMP : LAMP)[lightingPreset] : 0, 0.4, dt);
       light.shadow.autoUpdate = false;
       if (redraw) light.shadow.needsUpdate = true;
     });

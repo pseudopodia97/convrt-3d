@@ -8,6 +8,8 @@ import {
 import { NO_FILTERS, type UnitFilters } from "@/lib/units/filterUnits";
 
 export type ViewMode = "TOWER" | "DOLLHOUSE" | "ROOM";
+/** A home is seen from above as a plan, or walked through at eye level. */
+export type HomeView = "PLAN" | "WALK";
 export type FinishPreset = "MARBLE" | "OAK" | "STONE";
 
 interface ViewerState {
@@ -22,7 +24,15 @@ interface ViewerState {
   /** True while the sun slider is being used, which shows the sun path too. */
   sunInUse: boolean;
   selectedUnitId: string | null;
+  homeView: HomeView;
+  /** The room chosen to look at or walk to. */
   activeRoomId: string | null;
+  /** Goes up with every choice of room, so choosing the same one again goes back to it. */
+  roomPicks: number;
+  /** The room the visitor is standing in. */
+  roomIn: string | null;
+  /** Slowly looking round the room, until the visitor takes over. */
+  turning: boolean;
   /** False while the chosen home is loading and flying in. */
   homeOpen: boolean;
   /** Set while the booking form is open; `unitId` is null for a general visit. */
@@ -46,7 +56,11 @@ interface ViewerState {
   setFilters: (filters: Partial<UnitFilters>) => void;
   setShowSunPath: (showSunPath: boolean) => void;
   setSunInUse: (sunInUse: boolean) => void;
-  enterHome: (unitId: string) => void;
+  enterHome: (unitId: string, homeView?: HomeView) => void;
+  /** Steps into a room, or back out to the plan. */
+  setHomeView: (homeView: HomeView, roomId?: string) => void;
+  setRoomIn: (roomIn: string | null) => void;
+  setTurning: (turning: boolean) => void;
   leaveHome: () => void;
   setHomeOpen: (homeOpen: boolean) => void;
   setActiveRoom: (activeRoomId: string | null) => void;
@@ -68,7 +82,11 @@ export const useViewerStore = create<ViewerState>()((set) => ({
   showSunPath: false,
   sunInUse: false,
   selectedUnitId: null,
+  homeView: "PLAN",
   activeRoomId: null,
+  roomPicks: 0,
+  roomIn: null,
+  turning: false,
   homeOpen: false,
   booking: null,
   lightingPreset: "GOLDEN_HOUR",
@@ -94,10 +112,14 @@ export const useViewerStore = create<ViewerState>()((set) => ({
   setFilters: (filters) => set((s) => ({ filters: { ...s.filters, ...filters } })),
   setShowSunPath: (showSunPath) => set({ showSunPath }),
   setSunInUse: (sunInUse) => set({ sunInUse }),
-  enterHome: (selectedUnitId) => set({ selectedUnitId, activeRoomId: null, homeOpen: false }),
-  leaveHome: () => set({ selectedUnitId: null, activeRoomId: null, homeOpen: false }),
+  enterHome: (selectedUnitId, homeView = "PLAN") =>
+    set({ selectedUnitId, homeView, activeRoomId: null, roomIn: null, homeOpen: false, turning: false }),
+  setHomeView: (homeView, roomId) => set({ homeView, activeRoomId: roomId ?? null, roomIn: null, turning: false }),
+  setRoomIn: (roomIn) => set({ roomIn }),
+  setTurning: (turning) => set({ turning }),
+  leaveHome: () => set({ selectedUnitId: null, activeRoomId: null, roomIn: null, homeOpen: false, turning: false }),
   setHomeOpen: (homeOpen) => set({ homeOpen }),
-  setActiveRoom: (activeRoomId) => set({ activeRoomId }),
+  setActiveRoom: (activeRoomId) => set((s) => ({ activeRoomId, roomPicks: s.roomPicks + 1, turning: false })),
   setFinish: (finishPreset) => set({ finishPreset }),
   setShowFurniture: (showFurniture) => set({ showFurniture }),
   setShowDimensions: (showDimensions) => set({ showDimensions }),

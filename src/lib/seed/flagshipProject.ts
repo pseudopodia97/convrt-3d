@@ -204,7 +204,7 @@ function threeBhk(): FloorPlanTemplate {
     rooms,
     furniture: furnish("3", [
       ["sofa", 7.4, 9.4, 180],
-      ["armchair", 9.1, 7.6, -90],
+      ["armchair", 5.45, 8.2, 90],
       ["coffee-table", 7.4, 7.9, 0],
       ["rug", 7.4, 8.2, 0],
       ["media-console", 7.4, 5, 0],
@@ -374,7 +374,7 @@ function fourBhk(): FloorPlanTemplate {
     rooms,
     furniture: furnish("4", [
       ["sofa", 8.5, 10.6, 180],
-      ["armchair", 10.9, 8.8, -90],
+      ["armchair", 10.4, 8.7, -90],
       ["armchair", 6.1, 8.8, 90],
       ["coffee-table", 8.5, 9, 0],
       ["rug", 8.5, 9.3, 0],

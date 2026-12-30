@@ -3,16 +3,13 @@ import { BufferAttribute, BufferGeometry } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { Brush, Evaluator, SUBTRACTION } from "three-bvh-csg";
 import { metricBox } from "@/lib/geometry/metricGeometry";
-import { isIndoors, onWall, wallLength } from "@/lib/geometry/homePlacement";
-import { pointInPolygon } from "@/lib/geometry/polygon";
+import { doorSwing, isIndoors, onWall, SLID, SLIDING, slidingPanels, wallLength } from "@/lib/geometry/homePlacement";
 import type { FloorPlanTemplate, Opening, Vec2, Wall } from "@/types/project";
 import { Kit } from "./kit";
 
 const CAP = 0.03;
 const SKIRTING = 0.1;
 const FRAME = 0.05;
-/** Doorways at least this wide get sliding glass instead of a swinging leaf. */
-const SLIDING = 1.6;
 
 /** Rotation about Y that turns +X to run along the wall. The wall's left side is then -Z. */
 const wallAngle = (w: Wall) => Math.atan2(-(w.end[1] - w.start[1]), w.end[0] - w.start[0]);
@@ -85,13 +82,13 @@ function addFrame(kit: Kit, w: number, h: number, x: number, sill: number, depth
 }
 
 function addSlider(kit: Kit, o: Opening, x: number) {
-  const panels = Math.max(2, Math.round(o.width / 1.2));
+  const panels = slidingPanels(o.width);
   const w = o.width / panels;
   kit.box("bronze", [o.width, FRAME, 0.14], [x, o.height - FRAME / 2, 0]);
   kit.box("bronze", [o.width, 0.012, 0.14], [x, 0.006, 0]);
   for (let i = 0; i < panels; i++) {
     // The last panel stands open behind its neighbour.
-    const at = i === panels - 1 ? i - 0.86 : i;
+    const at = i === panels - 1 ? i - SLID : i;
     kit.place([o.offset + w * (at + 0.5), 0, i === panels - 1 ? 0.045 : -0.03], 0, () =>
       addFrame(kit, w, o.height - FRAME, 0, 0, 0.045, 1),
     );
@@ -105,17 +102,9 @@ function addDoor(kit: Kit, plan: FloorPlanTemplate, wall: Wall, o: Opening) {
     kit.box("trim", [0.035, o.height, depth], [x + side * (o.width / 2 - 0.0175), o.height / 2, 0]);
   }
   kit.box("trim", [o.width, 0.035, depth], [x, o.height - 0.0175, 0]);
-  // Leaves swing into the room, not into the hall. The front door stays shut.
-  const middle = o.offset + o.width / 2;
-  const roomOn = (left: number) => {
-    const p = onWall(wall, middle, left);
-    return plan.rooms.find((r) => r.roomType !== "BALCONY" && pointInPolygon(p, r.polygon));
-  };
-  const [left, right] = [roomOn(0.4), roomOn(-0.4)];
-  const intoLeft = left?.roomType !== "LIVING" && left !== undefined;
-  const swing = left && right ? (intoLeft ? 1.4 : -1.4) : 0;
+  const swing = doorSwing(plan, wall, o);
   const leaf = o.width - 0.08;
-  const face = left && right ? (intoLeft ? -1 : 1) * (wall.thickness / 2 - 0.02) : 0;
+  const face = -Math.sign(swing) * (wall.thickness / 2 - 0.02);
   kit.place([o.offset + 0.04, 0, face], swing, () => {
     kit.box("oakPanel", [leaf, o.height - 0.05, 0.042], [leaf / 2, (o.height - 0.05) / 2 + 0.008, 0]);
     for (const side of [-1, 1]) {

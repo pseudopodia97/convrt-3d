@@ -1,5 +1,6 @@
 "use client";
 
+import { coveWash } from "./coveWash";
 import { useTexture } from "@react-three/drei";
 import { honedRoughness, wovenHeight } from "./proceduralTextures";
 import {
@@ -246,6 +247,16 @@ function buildMaterials(t: Record<string, Texture>) {
       transparent: true,
       opacity: 0.18,
       depthWrite: false,
+    }),
+    /** The raised part of a ceiling, lit from the cove round its edge. */
+    trayGlow: new MeshStandardMaterial({
+      name: "trayGlow",
+      color: "#f4f1ec",
+      roughness: 1,
+      emissive: new Color("#ffd3a1"),
+      emissiveMap: coveWash(),
+      emissiveIntensity: 0.55,
+      shadowSide: DoubleSide,
     }),
     ledWarm: new MeshStandardMaterial({
       name: "ledWarm",

@@ -119,7 +119,7 @@ export function FloorHitboxes({ layout, project }: { layout: TowerLayout; projec
     first.current = null;
     if (before && at - before.at < DOUBLE_MS && Math.hypot(x - before.x, y - before.y) < DOUBLE_PX) {
       const home = homeToOpen(project.units, project.homes, before.floor, state.filters);
-      if (home) state.enterHome(home.unitId);
+      if (home) state.enterHome(home.unitId, "WALK");
       return;
     }
     const { floor } = boxes[e.instanceId];
@@ -150,7 +150,7 @@ export function FloorHitboxes({ layout, project }: { layout: TowerLayout; projec
             <p className={summary.available ? "text-sm text-gold" : "text-sm text-stone"}>
               {summary.availability}
             </p>
-            {summary.homes !== "No homes" && <p className="mt-1.5 text-sm text-ivory/80">Double-click to look inside</p>}
+            {summary.homes !== "No homes" && <p className="mt-1.5 text-sm text-ivory/80">Double-click to step inside</p>}
           </div>
         </Html>
       )}

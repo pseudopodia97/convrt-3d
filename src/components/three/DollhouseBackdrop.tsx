@@ -5,6 +5,7 @@ import { easing } from "maath";
 import { useEffect, useMemo, useRef } from "react";
 import { BufferAttribute, BufferGeometry, ShaderMaterial, Vector3, type Mesh } from "three";
 import { useViewerStore } from "@/store/useViewerStore";
+import { interior } from "./interior";
 
 /** Seen by the main camera only, so shadow and contact-shadow passes skip it. */
 const BACKDROP_LAYER = 1;
@@ -64,7 +65,10 @@ export function DollhouseBackdrop() {
   }, [camera, geometry, material]);
 
   useFrame((_, delta) => {
-    const shown = useViewerStore.getState().viewMode === "DOLLHOUSE" ? 1 : 0;
+    const { viewMode } = useViewerStore.getState();
+    // On the way down into a room it stays until the city is back.
+    const landing = viewMode === "ROOM" && interior.open > 0.9 && interior.walk < 0.4;
+    const shown = viewMode === "DOLLHOUSE" || landing ? 1 : 0;
     easing.damp(fade.current, "value", shown, 0.45, Math.min(delta, 0.1));
     if (!mesh.current) return;
     const live = mesh.current.material as ShaderMaterial;
