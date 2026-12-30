@@ -75,11 +75,12 @@ Plan geometry is in meters. Plan `[x, y]` maps to world `[x, 0, y]`; Y is up. `O
 
 ## Studio
 
-- `/studio` lists projects; `/studio/[projectId]` edits one. Only the Site and Tower form exists so far.
+- `/studio` lists projects; `/studio/[projectId]` edits the site and tower, and `/inventory` under it edits homes. `EditorChrome` holds the shared tabs, save bar and unsaved-changes warning.
+- `lib/studio/inventory.ts` has the rules for floor ranges and prices. A home keeps its number for good, because visit requests refer to it.
 - Saving goes through the server actions in `app/studio/actions.ts`. Start every action and page with `requireStudio()`: a production build answers 404 unless `STUDIO_ENABLED=1`.
 - `lib/studio/settings.ts` holds the form's limits and the rules for adding and removing homes, shared by the live preview and the save.
 - `unit.facing` is the side of the building. Show it to people with `compassFacing`, which allows for the project's north.
-- Next.js keeps the previous page mounted but hidden, so close dialogs before navigating away.
+- Next.js keeps the previous page mounted but hidden, so close dialogs before navigating away, and reset drafts when saved data changes underneath them.
 
 ## Visual direction
 

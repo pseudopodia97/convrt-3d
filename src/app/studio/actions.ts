@@ -7,6 +7,7 @@ import { db } from "@/lib/db";
 import { siteSchema, unitSchema } from "@/lib/schema/project";
 import { FLAGSHIP_ORG, flagshipProject } from "@/lib/seed/flagshipProject";
 import { requireStudio } from "@/lib/studio/access";
+import { inventorySchema, MAX_HOMES_PER_FLOOR } from "@/lib/studio/inventory";
 import { freeSlug, newProjectSchema, resizeUnits, settingsSchema, type NewProject, type Settings } from "@/lib/studio/settings";
 import type { UnitInstance } from "@/types/project";
 
@@ -149,5 +150,33 @@ export async function saveSettings(projectId: string, input: Settings): Promise<
     return true;
   });
   if (!saved) return GONE;
+  revalidatePath("/", "layout");
+}
+
+/** Replaces all of a project's homes. Visit requests refer to homes by number, so they stay valid. */
+export async function saveInventory(projectId: string, input: UnitInstance[]): Promise<Result> {
+  requireStudio();
+  const id = idSchema.parse(projectId);
+  const parsed = inventorySchema.safeParse(input);
+  if (!parsed.success) return { error: parsed.error.issues[0].message };
+  const units = parsed.data;
+
+  const error = await db.$transaction(async (tx) => {
+    const row = await tx.project.findUnique({ where: { id }, select: { site: true, templates: { select: { id: true } } } });
+    if (!row) return GONE.error;
+    const plans = new Set(row.templates.map((t) => t.id));
+    const { towerFloors } = siteSchema.parse(row.site);
+    // Another tab may have changed the tower since this page loaded.
+    if (units.some((u) => u.floor > towerFloors || !plans.has(u.templateId))) {
+      return "The tower has changed since you opened this page. Reload it, then make your changes again.";
+    }
+    const perFloor = new Map<number, number>();
+    for (const u of units) perFloor.set(u.floor, (perFloor.get(u.floor) ?? 0) + 1);
+    if (Math.max(...perFloor.values()) > MAX_HOMES_PER_FLOOR) return `A floor can have up to ${MAX_HOMES_PER_FLOOR} homes`;
+    await tx.unit.deleteMany({ where: { projectId: id } });
+    await tx.unit.createMany({ data: units.map((u) => ({ ...u, projectId: id })) });
+    return null;
+  });
+  if (error) return { error };
   revalidatePath("/", "layout");
 }

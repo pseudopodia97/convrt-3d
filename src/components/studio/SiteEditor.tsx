@@ -1,15 +1,15 @@
 "use client";
 
-import { ArrowLeft } from "lucide-react";
-import Link from "next/link";
-import { useDeferredValue, useEffect, useMemo, useState, useTransition, type FormEvent } from "react";
+import { useDeferredValue, useMemo, useState, useTransition, type FormEvent } from "react";
 import { saveSettings } from "@/app/studio/actions";
 import { LightingControls } from "@/components/hud/LightingControls";
 import { TowerStage } from "@/components/three/tower/TowerStage";
-import { buildTowerLayout, type TowerProject } from "@/lib/geometry/towerLayout";
+import type { TowerProject } from "@/lib/geometry/towerLayout";
 import { resizeUnits, settingsSchema, type Settings } from "@/lib/studio/settings";
+import { plotWarning } from "@/lib/studio/plot";
 import { useViewerStore } from "@/store/useViewerStore";
 import type { FacadeStyle } from "@/types/project";
+import { EditorHeader, SaveBar, type SaveMessage } from "./EditorChrome";
 
 const STYLES: { id: FacadeStyle; label: string }[] = [
   { id: "GLASS", label: "Glass" },
@@ -67,17 +67,11 @@ export function SiteEditor({ projectId, saved }: { projectId: string; saved: Tow
   const [draft, setDraft] = useState(() => toDraft(saved));
   /** The last complete set of values, which the 3D view follows. */
   const [valid, setValid] = useState<Pick<Settings, "location" | "site">>(saved);
-  const [message, setMessage] = useState<{ error: boolean; text: string } | null>(null);
+  const [message, setMessage] = useState<SaveMessage>(null);
   const [pending, start] = useTransition();
   const { setSunInUse } = useViewerStore.getState();
 
   const dirty = JSON.stringify(draft) !== JSON.stringify(toDraft(saved));
-  useEffect(() => {
-    if (!dirty) return;
-    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
-    window.addEventListener("beforeunload", warn);
-    return () => window.removeEventListener("beforeunload", warn);
-  }, [dirty]);
 
   const change = (values: Partial<Draft>) => {
     const next = { ...draft, ...values };
@@ -97,12 +91,7 @@ export function SiteEditor({ projectId, saved }: { projectId: string; saved: Tow
     }),
     [saved, shown],
   );
-  const overhang = useMemo(() => {
-    const { bounds: b } = buildTowerLayout(preview);
-    const [width, depth] = [2 * Math.max(-b.x0, b.x1), 2 * Math.max(-b.z0, b.z1)];
-    const fits = width <= preview.site.plotWidthM && depth <= preview.site.plotDepthM;
-    return fits ? null : `The tower needs a plot of at least ${Math.ceil(width)} × ${Math.ceil(depth)} m.`;
-  }, [preview]);
+  const overhang = useMemo(() => plotWarning(preview), [preview]);
   const lost = saved.units.filter((u) => u.floor > number(draft.towerFloors));
   const lostSold = lost.filter((u) => u.status !== "AVAILABLE").length;
 
@@ -148,20 +137,10 @@ export function SiteEditor({ projectId, saved }: { projectId: string; saved: Tow
         onSubmit={submit}
         className="flex min-h-0 flex-1 flex-col border-line text-sm text-stone max-md:border-t md:w-96 md:flex-none md:border-r"
       >
+        <EditorHeader projectId={projectId} tab="site" dirty={dirty} />
         <div className="min-h-0 flex-1 overflow-y-auto p-6">
-          <Link
-            href="/studio"
-            onNavigate={(e) => {
-              if (dirty && !window.confirm("Leave without saving your changes?")) e.preventDefault();
-            }}
-            className="inline-flex items-center gap-2 transition-colors hover:text-ivory"
-          >
-            <ArrowLeft size={16} strokeWidth={1.5} aria-hidden />
-            Projects
-          </Link>
-          <h1 className="mt-4 font-display text-3xl text-ivory">Site and tower</h1>
-
-          <div className="mt-6 flex flex-col gap-4">
+          <h1 className="sr-only">Site and tower</h1>
+          <div className="flex flex-col gap-4">
             <label>
               Project name
               <input value={draft.name} maxLength={80} onChange={(e) => change({ name: e.target.value })} className="field" />
@@ -245,14 +224,16 @@ export function SiteEditor({ projectId, saved }: { projectId: string; saved: Tow
             </div>
           </fieldset>
         </div>
-        <div className="flex items-center justify-between gap-4 border-t border-line px-6 py-4">
-          <p role={message?.error ? "alert" : "status"} className={message?.error ? "text-ivory" : undefined}>
-            {message?.text ?? (dirty ? "Unsaved changes" : "")}
-          </p>
-          <button type="submit" disabled={pending || !dirty} className="champagne shrink-0 px-5 py-2.5">
-            {pending ? "Saving…" : "Save changes"}
-          </button>
-        </div>
+        <SaveBar
+          message={message}
+          dirty={dirty}
+          pending={pending}
+          onDiscard={() => {
+            setDraft(toDraft(saved));
+            setValid(saved);
+            setMessage(null);
+          }}
+        />
       </form>
     </div>
   );

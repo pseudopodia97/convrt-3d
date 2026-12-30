@@ -46,3 +46,6 @@ next-env.d.ts
 /prisma/*.db-wal
 /prisma/*.db-shm
 /src/generated/
+
+# working copies used by coding agents
+/.claude/worktrees/
