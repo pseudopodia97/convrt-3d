@@ -15,16 +15,21 @@ export function TowerView({ base }: { base: TowerProject }) {
   const style = params.get("style") as FacadeStyle | null;
   const floors = Number(params.get("floors")) || base.site.towerFloors;
   const model = params.get("model") ?? undefined;
+  const interior = params.get("interior");
   const light = params.get("light") as LightingPreset | null;
   const project = useMemo(() => {
     const units = Array.from({ length: Math.ceil(floors / base.site.towerFloors) }, (_, i) =>
-      base.units.map((u) => ({ ...u, floor: u.floor + i * base.site.towerFloors })),
+      base.units.map((u) => {
+        const floor = u.floor + i * base.site.towerFloors;
+        return { ...u, floor, unitId: `${floor}${u.unitId.slice(-2)}` };
+      }),
     )
       .flat()
       .filter((u) => u.floor <= floors);
     const site = { ...base.site, towerFloors: floors, facadeStyle: style ?? base.site.facadeStyle, customExteriorGlbUrl: model };
-    return { ...base, units, site };
-  }, [base, floors, style, model]);
+    const plans = interior ? base.plans.map((p) => ({ ...p, customInteriorGlbUrl: interior })) : base.plans;
+    return { ...base, units, site, plans };
+  }, [base, floors, style, model, interior]);
   useEffect(() => {
     if (light) useViewerStore.getState().setLightingPreset(light);
   }, [light]);

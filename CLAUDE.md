@@ -45,7 +45,7 @@ Plan geometry is in meters. Plan `[x, y]` maps to world `[x, 0, y]`; Y is up. `O
 - `SceneEnvironment` has separate `OUTDOOR_*` levels for the tower view. Rooms don't use them.
 - Haze starts just behind the tower, so the tower itself is never foggy.
 - A custom exterior model must be in meters, Y up, standing on y = 0 with the lift core at the origin.
-- **Check:** `/dev/tower?style=TERRACE&floors=60&light=NIGHT&model=/path.glb`. All parameters are optional.
+- **Check:** `/dev/tower?style=TERRACE&floors=60&light=NIGHT&model=/path.glb&interior=/path.glb`. All parameters are optional.
 
 ## Home (dollhouse)
 

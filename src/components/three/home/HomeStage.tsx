@@ -68,6 +68,13 @@ function roomPose(place: HomePlace, plan: FloorPlanTemplate, roomId: string, fro
   };
 }
 
+/** With reduced motion, the tower switches in one step while the camera's fade has the screen dark. */
+function openingTiming(duration: number): gsap.TweenVars {
+  return window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    ? { duration: 0.01, delay: 0.18 }
+    : { duration, ease: "sine.inOut" };
+}
+
 interface HomeStageProps {
   project: TowerProject;
   layout: TowerLayout;
@@ -120,8 +127,7 @@ export function HomeStage({ project, layout, children, clearance, floorPose }: H
       tween.current?.kill();
       tween.current = gsap.to(interior, {
         open: 1,
-        duration: 4.2,
-        ease: "sine.inOut",
+        ...openingTiming(4.2),
         onComplete: () => useViewerStore.getState().setHomeOpen(true),
       });
     });
@@ -144,8 +150,7 @@ export function HomeStage({ project, layout, children, clearance, floorPose }: H
           api.fly({ to, mode: "TOWER", look: "target", waypoints: orbitWaypoints(from, to.position, clearance) });
           tween.current = gsap.to(interior, {
             open: 0,
-            duration: 3.2,
-            ease: "sine.inOut",
+            ...openingTiming(3.2),
             onComplete: () => setShownId(null),
           });
         } else if (shown && s.selectedUnitId && s.homeOpen && s.activeRoomId !== before.activeRoomId) {
