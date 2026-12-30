@@ -20,17 +20,19 @@ export const FOOTPRINT: Record<string, [number, number, number, number]> = {
   plant: [-0.34, 0.3, -0.36, 0.3],
   "floor-lamp": [-0.2, 0.2, -0.2, 0.2],
   "kitchen-counter": [-2, 2, -0.35, 0.32],
+  "kitchen-counter-compact": [-1.2, 1.2, -0.35, 0.32],
   "kitchen-island": [-1.1, 1.1, -0.46, 0.83],
   "dining-table": [-1, 1, -0.5, 0.5],
   "dining-chair": [-0.22, 0.22, -0.33, 0.25],
-  "bed-king": [-1, 1, -1.13, 1.06],
-  "bed-queen": [-0.88, 0.88, -1.13, 1.06],
+  "bed-king": [-1.04, 1.04, -1.13, 1.14],
+  "bed-queen": [-0.92, 0.92, -1.13, 1.14],
+  "bed-single": [-0.58, 0.58, -1.13, 1.14],
   nightstand: [-0.25, 0.25, -0.22, 0.22],
   wardrobe: [-0.9, 0.9, -0.3, 0.3],
   vanity: [-0.6, 0.6, -0.3, 0.3],
-  toilet: [-0.3, 0.3, -0.36, 0.25],
+  toilet: [-0.3, 0.3, -0.42, 0.25],
   shower: [-0.48, 0.48, -0.48, 0.48],
-  "outdoor-chair": [-0.38, 0.38, -0.36, 0.36],
+  "outdoor-chair": [-0.86, 0.38, -0.41, 0.36],
 };
 
 export interface WalkGrid {

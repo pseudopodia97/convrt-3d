@@ -7,6 +7,8 @@ import { Object3D, type PointLight, type SpotLight } from "three";
 import type { LightingPreset } from "@/lib/geometry/sunPosition";
 import { polygonArea } from "@/lib/geometry/polygon";
 import { largestBox } from "@/lib/interior/ceiling";
+import { COUNTERS } from "@/lib/interior/furniture";
+import { ceilingHeight } from "@/lib/interior/space";
 import { useViewerStore } from "@/store/useViewerStore";
 import type { FloorPlanTemplate, RoomDefinition, Vec3 } from "@/types/project";
 import { interior } from "../interior";
@@ -66,13 +68,16 @@ export function RoomLamps({ plan, furnished }: { plan: FloorPlanTemplate; furnis
     if (redraw && lamps.current[0]?.parent?.parent?.parent?.visible) d.frames += 1;
   });
 
-  const counter = plan.furniture.find((f) => f.assetType === "kitchen-counter");
+  const height = ceilingHeight(plan.walls);
+  const counter = plan.furniture.find((f) => f.assetType in COUNTERS);
+  const { left, tall } = COUNTERS[counter?.assetType ?? "kitchen-counter"];
+  const middle = (left + tall) / 2;
   const turn = counter?.rotationY ?? 0;
   const strip: Vec3 = counter
     ? [
-        counter.position[0] - 0.6 * Math.cos(turn) - 0.08 * Math.sin(turn),
+        counter.position[0] + middle * Math.cos(turn) - 0.08 * Math.sin(turn),
         1.44,
-        counter.position[2] + 0.6 * Math.sin(turn) - 0.08 * Math.cos(turn),
+        counter.position[2] - middle * Math.sin(turn) - 0.08 * Math.cos(turn),
       ]
     : [0, -50, 0];
   return (
@@ -81,7 +86,7 @@ export function RoomLamps({ plan, furnished }: { plan: FloorPlanTemplate; furnis
         <pointLight
           key={i}
           ref={(light) => void (lamps.current[i] = light)}
-          position={main[i] ? over(main[i], 2.2) : [0, -50, 0]}
+          position={main[i] ? over(main[i], height - 0.5) : [0, -50, 0]}
           color="#ffcf98"
           intensity={0}
           distance={8}
@@ -102,7 +107,7 @@ export function RoomLamps({ plan, furnished }: { plan: FloorPlanTemplate; furnis
             <spotLight
               ref={(light) => void (spots.current[i] = light)}
               target={target}
-              position-y={2.65}
+              position-y={height - 0.05}
               color="#ffe0b8"
               intensity={0}
               angle={0.46}
@@ -115,9 +120,9 @@ export function RoomLamps({ plan, furnished }: { plan: FloorPlanTemplate; furnis
       })}
       <CeilingPanel
         size={kitchen ? [(kitchen[2] - kitchen[0]) * 0.6, (kitchen[3] - kitchen[1]) * 0.5] : [1, 1]}
-        at={kitchen ? [(kitchen[0] + kitchen[2]) / 2, 2.62, (kitchen[1] + kitchen[3]) / 2] : [0, -50, 0]}
+        at={kitchen ? [(kitchen[0] + kitchen[2]) / 2, height - 0.08, (kitchen[1] + kitchen[3]) / 2] : [0, -50, 0]}
       />
-      <UnderCabinetLight length={2.7} at={strip} turn={turn} />
+      <UnderCabinetLight length={tall - left - 0.1} at={strip} turn={turn} />
     </group>
   );
 }

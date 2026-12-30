@@ -60,6 +60,11 @@ Plan geometry is in meters. Plan `[x, y]` maps to world `[x, 0, y]`; Y is up. `O
 - `short:` is a Tailwind variant for screens under 560 px high, where open panels replace the control bars.
 - `lib/interior/shell.ts` turns a plan into walls (three-bvh-csg), floors (earcut), doors, windows and balconies. `fitOpenings` first walls up windows that face a neighbour, and makes panes full height on glass towers.
 - `lib/interior/furniture.ts` is the catalog. Pieces are drawn with `Kit`, which merges everything into one mesh per material. Add new `assetType`s there or in `MODELS`.
+- Anything that hangs from or reaches the ceiling takes its height from `space.height` or `ceilingOver`, never from a number: wall height differs per plan. A tower's slab takes 0.4 m, so walls must stay under the floor height minus 0.4.
+- `lib/interior/wallDetail.ts` dresses each wall face by the room that sees it: panel mouldings, bathroom tiles, painted corner shade, skirting, sockets, curtains, blinds. `lib/interior/dressing.ts` has the small things (vases, books, place settings).
+- `Kit.soft` and `Kit.drape` make cushions and cloth. Shapes are cached by their arguments, so reuse sizes and seeds. Count triangles when adding any: a home should stay near 170,000 of its own.
+- `RoomMirrors` photographs each bathroom once, while the camera rests, and again after the light changes.
+- `npm run assets` also thins out heavy models (`scripts/simplify-models.mjs`). Add new ones there if they pass about 10,000 triangles.
 - `RoomLamps` always mounts five lamps, two downlights and two area lights, used or not, so every home shares the same shaders.
 - `Wall.accents` puts oak slats, and optionally art, on part of a wall face.
 - Fog is pushed out of reach in the plan and indoors. Don't set `scene.fog` to null: it recompiles every material. Interior materials also have `fog: false`.
@@ -67,7 +72,7 @@ Plan geometry is in meters. Plan `[x, y]` maps to world `[x, 0, y]`; Y is up. `O
 ## Walking inside
 
 - `homeView` is `PLAN` or `WALK`. `interior.walk` runs 0 to 1 with it: at 1 only the home's own facade is cut away, ceilings are on, and the city stays in view.
-- `lib/geometry/walkGrid.ts` works out where a visitor can stand from walls, open doors and furniture. All movement goes through it. Add a `FOOTPRINT` for every new furniture type that stands on the floor.
+- `lib/geometry/walkGrid.ts` works out where a visitor can stand from walls, open doors and furniture. All movement goes through it. Add a `FOOTPRINT` for every new furniture type that stands on the floor. `interior.test.ts` checks that the drawn piece fits it.
 - `Walker` handles clicks, keys and the wheel. Choosing a room raises `roomPicks`; `roomIn` is where the visitor actually stands.
 - `RoomThumbnails` photographs each room for the list while the camera rests. It repeats the tone and grade of `PostFX`, so change both together.
 - `openable` materials ignore indoor lamps, or every city pixel would pay for them.
