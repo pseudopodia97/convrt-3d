@@ -1,0 +1,100 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+// The connection URL lives in prisma.config.ts.
+datasource db {
+  provider = "sqlite"
+}
+
+model Organization {
+  id        String    @id @default(cuid())
+  slug      String    @unique
+  name      String
+  createdAt DateTime  @default(now())
+  projects  Project[]
+}
+
+model Project {
+  id             String              @id @default(cuid())
+  organizationId String
+  organization   Organization        @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  slug           String              @unique
+  name           String
+  location       Json
+  site           Json
+  templates      FloorPlanTemplate[]
+  units          Unit[]
+  leads          BookingLead[]
+  createdAt      DateTime            @default(now())
+  updatedAt      DateTime            @updatedAt
+
+  @@index([organizationId])
+}
+
+model FloorPlanTemplate {
+  id                   String  @id @default(cuid())
+  projectId            String
+  project              Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  name                 String
+  bhkLabel             String
+  areaSqFt             Float
+  sourceImageUrl       String?
+  scalePixelsPerMeter  Float
+  walls                Json
+  openings             Json
+  rooms                Json
+  furniture            Json
+  customInteriorGlbUrl String?
+  sortOrder            Int     @default(0)
+  units                Unit[]
+
+  @@index([projectId])
+}
+
+model Unit {
+  id         String            @id @default(cuid())
+  projectId  String
+  project    Project           @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  unitId     String
+  floor      Int
+  templateId String
+  template   FloorPlanTemplate @relation(fields: [templateId], references: [id], onDelete: Restrict)
+  status     UnitStatus        @default(AVAILABLE)
+  priceINR   Int
+  facing     Facing
+
+  @@unique([projectId, unitId])
+  @@index([projectId, floor])
+  @@index([projectId, status])
+}
+
+model BookingLead {
+  id            String   @id @default(cuid())
+  projectId     String
+  project       Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  unitId        String
+  floor         Int
+  name          String
+  email         String
+  phone         String
+  preferredDate String
+  notes         String   @default("")
+  createdAt     DateTime @default(now())
+
+  @@index([projectId, createdAt])
+}
+
+enum UnitStatus {
+  AVAILABLE
+  HOLD
+  SOLD
+}
+
+enum Facing {
+  NORTH
+  EAST
+  SOUTH
+  WEST
+}
