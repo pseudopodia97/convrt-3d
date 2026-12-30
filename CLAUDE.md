@@ -50,6 +50,7 @@ Plan geometry is in meters. Plan `[x, y]` maps to world `[x, 0, y]`; Y is up. `O
 ## Home (dollhouse)
 
 - `HomeStage` opens a home at its real position in the tower. The camera zooms in, then `interior.open` flips in one frame and the home replaces the tower. `dissolve` fades a still of the last frame over the top. Never make opening wait for an animation: on a slow machine it left visitors stuck. Wrap every new tower or site material in `openable`.
+- Leaving from a room goes out through the balcony door and turns to face the tower; the home closes on landing. Leaving the plan uses `dissolve`.
 - `cladHome` wraps an opened home in the tower's own facade, around its real windows, so it matches its neighbours from outside. `interior.close` switches light, shadows and haze from the tower to the home.
 - `warmUp` compiles and draws each material off screen before the flight. Without it the first entry freezes for about 2 s.
 - Two ways in, both through `enterHome`: a unit row, or a double click on a floor (`homeToOpen` picks the home). A row opens the plan from above. A double click flies in through the balcony door to eye level, with the home standing in the tower from the start and no fade. Any flight is brought to rest with `hold` first, because building a home stalls the page for a moment.

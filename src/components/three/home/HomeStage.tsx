@@ -6,7 +6,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { MathUtils, Mesh, type Group, type PerspectiveCamera } from "three";
 import { orbitWaypoints, type CameraPose } from "@/lib/geometry/cameraPath";
 import { clearArea, dollhouseDistance } from "@/lib/geometry/framing";
-import { fitOpenings, homeToWorld, onWall, placeHome, type HomePlace } from "@/lib/geometry/homePlacement";
+import { fitOpenings, homeToWorld, onWall, placeHome, worldToHome, type HomePlace } from "@/lib/geometry/homePlacement";
 import type { TowerLayout, TowerProject } from "@/lib/geometry/towerLayout";
 import { cladHome } from "@/lib/geometry/facade";
 import { balconyDoor, buildWalkGrid, type BalconyDoor, type WalkGrid } from "@/lib/geometry/walkGrid";
@@ -149,6 +149,8 @@ export function HomeStage({ project, layout, children, clearance, floorPose }: H
 
   /** Flying in from outside: the home counts as open once the camera is through the door. */
   const entering = useRef(false);
+  /** Flying out to the tower: closes the home once the camera has landed. */
+  const leaving = useRef<(() => void) | null>(null);
   /** Changes the tower for the home, or back, once the current frame is drawn. */
   const swap = useRef<(() => void) | null>(null);
 
@@ -227,13 +229,38 @@ export function HomeStage({ project, layout, children, clearance, floorPose }: H
           landing.current = false;
           nearing.current = null;
           entering.current = false;
+          leaving.current = null;
           swap.current = null;
           if (interior.open && shown) {
-            const { unit, place } = shown;
-            swap.current = () => {
+            const { unit, place, grid, door } = shown;
+            const close = () => {
               interior.open = false;
               interior.walk = 0;
               setVisit(null);
+            };
+            const from = api.position();
+            const here = worldToHome(place, from);
+            const onBalcony = grid.roomAt(here)?.roomType === "BALCONY";
+            const route = door && (onBalcony ? [here] : grid.route(here, door.gap));
+            const walking = interior.walk > 0.5 && !s.selectedUnitId;
+            if (walking && (!interior.indoors || (door && route))) {
+              // Out through the balcony door, then round to face the tower. From outside, straight there.
+              const path = interior.indoors && door ? runway(place, door, onBalcony ? [4, 8, 14] : [1.2, 3, 7, 14]) : [];
+              const outside = path.at(-1) ?? from;
+              const steps = path.length && route ? route.slice(1).map(([x, y]) => homeToWorld(place, [x, EYE, y])) : [];
+              const to = floorPose(unit.floor, outside);
+              interior.walk = 1;
+              leaving.current = close;
+              api.fly({
+                to,
+                mode: "TOWER",
+                look: path.length ? "travel" : "target",
+                waypoints: [...steps, ...path, ...orbitWaypoints(outside, to.position, clearance)],
+              });
+              return;
+            }
+            swap.current = () => {
+              close();
               // Pulls back from just outside the home's floor, wherever the camera was.
               const to = floorPose(unit.floor, homePose(place).position);
               const [x, y, z] = to.position;
@@ -336,6 +363,11 @@ export function HomeStage({ project, layout, children, clearance, floorPose }: H
     if (entering.current && (interior.indoors || !flying)) {
       entering.current = false;
       useViewerStore.getState().setHomeOpen(true);
+    }
+
+    if (leaving.current && !flying) {
+      leaving.current();
+      leaving.current = null;
     }
 
     const end = nearing.current;
