@@ -1,5 +1,5 @@
 import type { HomeOutline } from "@/lib/geometry/towerLayout";
-import type { UnitInstance } from "@/types/project";
+import type { Facing, UnitInstance } from "@/types/project";
 
 export interface UnitFilters {
   /** Null means any. */
@@ -63,6 +63,15 @@ export function floorSummary(units: UnitInstance[], homes: Homes, floor: number)
           : "Services"
         : `${available} ${available === 1 ? "unit" : "units"} available`,
   };
+}
+
+const COMPASS = ["North", "North-east", "East", "South-east", "South", "South-west", "West", "North-west"];
+const SIDES: Facing[] = ["NORTH", "EAST", "SOUTH", "WEST"];
+
+/** A unit's `facing` is its side of the building. This is the way that side looks on a real compass. */
+export function compassFacing(facing: Facing, northAngleDeg: number) {
+  const eighths = Math.round((SIDES.indexOf(facing) * 90 - northAngleDeg) / 45);
+  return COMPASS[((eighths % 8) + 8) % 8];
 }
 
 /** Indian style: ₹4.85 Cr, ₹85 L. */

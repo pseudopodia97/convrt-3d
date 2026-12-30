@@ -5,7 +5,7 @@ import { FLAGSHIP_ORG, flagshipProject } from "./flagshipProject";
 const json = (value: unknown) => value as Prisma.InputJsonValue;
 
 /**
- * Creates the demo project only when its slug is missing, so edits survive restarts.
+ * Creates the demo project only in a new database, so edits survive restarts and deleting it lasts.
  * `reset` deletes the demo project first, including any leads captured against it.
  */
 export async function seedFlagship(db: PrismaClient, { reset = false } = {}) {
@@ -16,7 +16,7 @@ export async function seedFlagship(db: PrismaClient, { reset = false } = {}) {
       // Units go first: they hold a restricting reference to their template.
       await tx.unit.deleteMany({ where: { project: { slug: project.slug } } });
       await tx.project.deleteMany({ where: { slug: project.slug } });
-    } else if (await tx.project.findUnique({ where: { slug: project.slug } })) {
+    } else if (await tx.organization.findUnique({ where: { id: FLAGSHIP_ORG.id } })) {
       return "exists" as const;
     }
 

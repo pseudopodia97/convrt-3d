@@ -7,9 +7,6 @@ import { useViewerStore } from "@/store/useViewerStore";
 import type { UnitInstance } from "@/types/project";
 import { EmiCalculator } from "./EmiCalculator";
 
-const field =
-  "mt-1 w-full rounded-xl border border-line bg-ink/60 px-3 py-2 text-base text-ivory scheme-dark transition-colors hover:border-gold/60";
-
 function tomorrow() {
   const date = new Date(Date.now() + 864e5);
   return new Date(date.getTime() - date.getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
@@ -104,23 +101,23 @@ export function BookingDialog({ slug, projectName, units }: {
           <form onSubmit={submit} className="flex flex-col gap-4 text-sm text-stone">
             <label>
               Name
-              <input name="name" required minLength={2} maxLength={120} autoComplete="name" className={field} />
+              <input name="name" required minLength={2} maxLength={120} autoComplete="name" className="field" />
             </label>
             <label>
               Phone
-              <input name="phone" type="tel" required autoComplete="tel" className={field} />
+              <input name="phone" type="tel" required autoComplete="tel" className="field" />
             </label>
             <label>
               Email
-              <input name="email" type="email" required autoComplete="email" className={field} />
+              <input name="email" type="email" required autoComplete="email" className="field" />
             </label>
             <label>
               Preferred date
-              <input name="preferredDate" type="date" required min={tomorrow()} className={field} />
+              <input name="preferredDate" type="date" required min={tomorrow()} className="field" />
             </label>
             <label>
               Anything we should know? (optional)
-              <textarea name="notes" rows={2} maxLength={1000} className={field} />
+              <textarea name="notes" rows={2} maxLength={1000} className="field" />
             </label>
             {error && (
               <p role="alert" className="text-ivory">

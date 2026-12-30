@@ -4,9 +4,9 @@ import { ArrowLeft } from "lucide-react";
 import { useEffect } from "react";
 import { roomSize } from "@/lib/geometry/roomSize";
 import type { TowerProject } from "@/lib/geometry/towerLayout";
-import { formatPrice } from "@/lib/units/filterUnits";
+import { compassFacing, formatPrice } from "@/lib/units/filterUnits";
 import { useViewerStore, type FinishPreset } from "@/store/useViewerStore";
-import { FACING, STATUS } from "./unitLabels";
+import { STATUS } from "./unitLabels";
 
 const FINISHES: { value: FinishPreset; label: string; swatch: string }[] = [
   { value: "MARBLE", label: "Italian Marble", swatch: "#efece6" },
@@ -66,7 +66,7 @@ export function UnitInspector({ project }: { project: TowerProject }) {
           <p className={status.tone}>{status.label}</p>
         </div>
         <p className="mt-1 text-sm text-stone">
-          Floor {unit.floor}, {area.format(plan.areaSqFt)} sq ft, {FACING[unit.facing]} facing
+          Floor {unit.floor}, {area.format(plan.areaSqFt)} sq ft, {compassFacing(unit.facing, project.location.northAngleDeg)} facing
         </p>
       </div>
 

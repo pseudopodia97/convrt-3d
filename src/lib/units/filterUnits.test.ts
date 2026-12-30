@@ -1,7 +1,8 @@
 import { expect, test } from "vitest";
 import { homeOutline } from "@/lib/geometry/towerLayout";
 import { flagshipProject } from "@/lib/seed/flagshipProject";
-import { filterUnits, floorSummary, formatPrice, homeToOpen, NO_FILTERS, unitsOnFloor } from "./filterUnits";
+import type { Facing } from "@/types/project";
+import { compassFacing, filterUnits, floorSummary, formatPrice, homeToOpen, NO_FILTERS, unitsOnFloor } from "./filterUnits";
 
 const { units } = flagshipProject;
 const homes = flagshipProject.floorPlanTemplates.map(homeOutline);
@@ -43,4 +44,11 @@ test("prices read the Indian way", () => {
   expect(formatPrice(8_500_000)).toBe("₹85 L");
   expect(formatPrice(9_999_900)).toBe("₹1 Cr");
   expect(formatPrice(100_000_000)).toBe("₹10 Cr");
+});
+
+test("facing follows the project's north", () => {
+  expect(["NORTH", "EAST", "SOUTH", "WEST"].map((f) => compassFacing(f as Facing, 18))).toEqual(["North", "East", "South", "West"]);
+  // North lies to the building's east side, so its north side looks west.
+  expect(compassFacing("NORTH", 90)).toBe("West");
+  expect(compassFacing("EAST", 315)).toBe("South-east");
 });

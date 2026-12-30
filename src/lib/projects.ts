@@ -5,11 +5,10 @@ import { db } from "@/lib/db";
 import { projectSchema } from "@/lib/schema/project";
 import type { ProjectConfig } from "@/types/project";
 
-/** Reads at request time: callers must sit inside <Suspense>. */
-export const getProjectBySlug = cache(async (slug: string): Promise<ProjectConfig | null> => {
+async function read(where: { slug: string } | { id: string }): Promise<ProjectConfig | null> {
   await connection();
   const row = await db.project.findUnique({
-    where: { slug },
+    where,
     include: {
       templates: { orderBy: { sortOrder: "asc" } },
       units: { orderBy: [{ floor: "asc" }, { unitId: "asc" }] },
@@ -25,7 +24,11 @@ export const getProjectBySlug = cache(async (slug: string): Promise<ProjectConfi
       customInteriorGlbUrl: t.customInteriorGlbUrl ?? undefined,
     })),
   });
-});
+}
+
+/** Both read at request time: callers must sit inside <Suspense>. */
+export const getProjectBySlug = cache((slug: string) => read({ slug }));
+export const getProjectById = cache((id: string) => read({ id }));
 
 export async function listProjects() {
   await connection();
@@ -37,7 +40,7 @@ export async function listProjects() {
       name: true,
       location: true,
       site: true,
-      _count: { select: { units: true } },
+      _count: { select: { units: true, leads: true } },
     },
   });
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useCallback, useEffect, useMemo } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useRef } from "react";
 import { orbitWaypoints, type CameraPose } from "@/lib/geometry/cameraPath";
 import {
   buildTowerLayout,
@@ -37,7 +37,8 @@ function overviewPose(layout: TowerLayout, northAngleDeg: number, portrait: bool
   const distance = Math.max(layout.height * 1.78, reachOf(layout) * 4) * (portrait ? 1.5 : 1);
   const { height } = layout;
   return {
-    position: [Math.sin(bearing) * distance, height * 0.42 + 6, -Math.cos(bearing) * distance],
+    // High enough to see a short tower over its neighbours.
+    position: [Math.sin(bearing) * distance, Math.max(height * 0.42 + 6, 48), -Math.cos(bearing) * distance],
     target: [0, height * 0.46 - (portrait ? distance * PORTRAIT_DROP * 0.3 : 0), 0],
   };
 }
@@ -76,15 +77,31 @@ function FloorFlights({ layout, overview }: { layout: TowerLayout; overview: Cam
   return null;
 }
 
-export default function TowerScene({ project, children }: {
+/** Keeps the whole tower in view while its size is being edited. */
+function RefitView({ overview, height, reach }: { overview: CameraPose; height: number; reach: number }) {
+  const pose = useRef(overview);
+  useEffect(() => {
+    pose.current = overview;
+  }, [overview]);
+  const size = useRef(`${height} ${reach}`);
+  useEffect(() => {
+    if (size.current === `${height} ${reach}`) return;
+    size.current = `${height} ${reach}`;
+    getCamera()?.fly({ to: pose.current, mode: "TOWER", look: "target", longest: 1.5 });
+  }, [height, reach]);
+  return null;
+}
+
+export default function TowerScene({ project, preview, children }: {
   project: TowerProject;
+  preview?: boolean;
   children?: React.ReactNode;
 }) {
   const layout = useMemo(() => buildTowerLayout(project), [project]);
   const { site, location } = project;
   const overview = useMemo(
-    () => overviewPose(layout, location.northAngleDeg, isPortrait()),
-    [layout, location.northAngleDeg],
+    () => overviewPose(layout, location.northAngleDeg, !preview && isPortrait()),
+    [layout, location.northAngleDeg, preview],
   );
   const reach = reachOf(layout);
   const orbit = useMemo(
@@ -97,7 +114,10 @@ export default function TowerScene({ project, children }: {
   useEffect(() => {
     const { lat, northAngleDeg } = location;
     useViewerStore.getState().setSite({ lat, northAngleDeg });
-    return () =>
+  }, [location]);
+
+  useEffect(
+    () => () =>
       useViewerStore.setState({
         selectedFloor: null,
         hoveredFloor: null,
@@ -113,8 +133,9 @@ export default function TowerScene({ project, children }: {
         booking: null,
         showFurniture: true,
         showDimensions: false,
-      });
-  }, [location]);
+      }),
+    [project.slug],
+  );
 
   return (
     <SceneCanvas
@@ -141,8 +162,14 @@ export default function TowerScene({ project, children }: {
         <SiteContext layout={layout} plotWidth={site.plotWidthM} plotDepth={site.plotDepthM} />
         <SunPath radius={reach + 14} />
       </HomeStage>
-      <FloorHitboxes layout={layout} project={project} />
-      <FloorFlights layout={layout} overview={overview} />
+      {preview ? (
+        <RefitView overview={overview} height={layout.height} reach={reach} />
+      ) : (
+        <>
+          <FloorHitboxes layout={layout} project={project} />
+          <FloorFlights layout={layout} overview={overview} />
+        </>
+      )}
       {children}
     </SceneCanvas>
   );

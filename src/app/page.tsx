@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { RigStage } from "@/components/three/rig/RigStage";
 import { listProjects } from "@/lib/projects";
+import { studioOpen } from "@/lib/studio/access";
 import { locationSchema, siteSchema } from "@/lib/schema/project";
 
 export default function Home() {
@@ -24,28 +25,41 @@ export default function Home() {
 
 async function ProjectList() {
   const projects = await listProjects();
+  const studio = studioOpen() && (
+    <Link href="/studio" className="pointer-events-auto mt-6 inline-block text-sm text-stone transition-colors hover:text-ivory">
+      Open the studio
+    </Link>
+  );
   if (projects.length === 0) {
-    return <p className="mt-8 text-stone">No projects yet.</p>;
+    return (
+      <>
+        <p className="mt-8 text-stone">No projects yet.</p>
+        {studio}
+      </>
+    );
   }
   return (
-    <ul className="pointer-events-auto mt-8 flex flex-wrap gap-4">
-      {projects.map((p) => {
-        const { city } = locationSchema.parse(p.location);
-        const { towerFloors } = siteSchema.parse(p.site);
-        return (
-          <li key={p.id}>
-            <Link
-              href={`/p/${p.slug}`}
-              className="glass block rounded-2xl px-6 py-5 transition-colors hover:border-gold/60"
-            >
-              <span className="block font-display text-2xl">{p.name}</span>
-              <span className="mt-1 block text-sm text-stone">
-                {city}, {towerFloors} floors, {p._count.units} homes
-              </span>
-            </Link>
-          </li>
-        );
-      })}
-    </ul>
+    <>
+      <ul className="pointer-events-auto mt-8 flex flex-wrap gap-4">
+        {projects.map((p) => {
+          const { city } = locationSchema.parse(p.location);
+          const { towerFloors } = siteSchema.parse(p.site);
+          return (
+            <li key={p.id}>
+              <Link
+                href={`/p/${p.slug}`}
+                className="glass block rounded-2xl px-6 py-5 transition-colors hover:border-gold/60"
+              >
+                <span className="block font-display text-2xl">{p.name}</span>
+                <span className="mt-1 block text-sm text-stone">
+                  {city}, {towerFloors} floors, {p._count.units} homes
+                </span>
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+      {studio}
+    </>
   );
 }

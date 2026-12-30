@@ -3,9 +3,9 @@
 import { ArrowRight, ChevronDown, ChevronUp, X } from "lucide-react";
 import { useEffect, useMemo } from "react";
 import type { TowerProject } from "@/lib/geometry/towerLayout";
-import { filterUnits, floorSummary, formatPrice, unitsOnFloor } from "@/lib/units/filterUnits";
+import { compassFacing, filterUnits, floorSummary, formatPrice, unitsOnFloor } from "@/lib/units/filterUnits";
 import { useViewerStore } from "@/store/useViewerStore";
-import { FACING, STATUS } from "./unitLabels";
+import { STATUS } from "./unitLabels";
 
 const area = new Intl.NumberFormat("en-IN", { maximumFractionDigits: 0 });
 const iconButton =
@@ -93,7 +93,7 @@ export function FloorPanel({ project }: { project: TowerProject }) {
                 <span className="mt-1 flex items-baseline justify-between gap-3 text-sm text-stone">
                   <span>
                     {home && `${home.bhkLabel}, ${area.format(home.areaSqFt)} sq ft, `}
-                    {FACING[unit.facing]} facing
+                    {compassFacing(unit.facing, project.location.northAngleDeg)} facing
                   </span>
                   <span className={`shrink-0 ${status.tone}`}>{status.label}</span>
                 </span>

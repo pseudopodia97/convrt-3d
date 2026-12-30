@@ -6,7 +6,7 @@
 
 ## Commands
 
-- `npm run dev`: applies migrations, seeds the demo project if missing, starts Next.js
+- `npm run dev`: applies migrations, seeds the demo project in a new database, starts Next.js
 - `npm run typecheck`, `npm run lint`, `npm test`, `npm run build`: all must pass before a milestone is done
 - `npm run db:reseed`: resets the demo project and **deletes its leads**
 - `npm run assets`: re-downloads the CC0 assets listed in `scripts/fetch-assets.mjs`
@@ -72,6 +72,14 @@ Plan geometry is in meters. Plan `[x, y]` maps to world `[x, 0, y]`; Y is up. `O
 - `RoomThumbnails` photographs each room for the list while the camera rests. It repeats the tone and grade of `PostFX`, so change both together.
 - `openable` materials ignore indoor lamps, or every city pixel would pay for them.
 - `lib/interior/ceiling.ts` draws all ceilings. They ignore room lamps (`withoutLights`), which would burn white spots into them. `TrayCeiling` is used only by `/dev/rig`.
+
+## Studio
+
+- `/studio` lists projects; `/studio/[projectId]` edits one. Only the Site and Tower form exists so far.
+- Saving goes through the server actions in `app/studio/actions.ts`. Start every action and page with `requireStudio()`: a production build answers 404 unless `STUDIO_ENABLED=1`.
+- `lib/studio/settings.ts` holds the form's limits and the rules for adding and removing homes, shared by the live preview and the save.
+- `unit.facing` is the side of the building. Show it to people with `compassFacing`, which allows for the project's north.
+- Next.js keeps the previous page mounted but hidden, so close dialogs before navigating away.
 
 ## Visual direction
 
