@@ -33,6 +33,7 @@ export const FOOTPRINT: Record<string, [number, number, number, number]> = {
   toilet: [-0.3, 0.3, -0.42, 0.25],
   shower: [-0.48, 0.48, -0.48, 0.48],
   "outdoor-chair": [-0.86, 0.38, -0.41, 0.36],
+  "outdoor-chair-compact": [-0.38, 0.38, -0.41, 0.36],
 };
 
 export interface WalkGrid {

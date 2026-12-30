@@ -327,15 +327,16 @@ function kitchen(r: Room, withIsland: boolean) {
 }
 
 function living(r: Room) {
-  const set = (p: Piece, distance: number, extras: boolean): Piece[] => {
+  const set = (p: Piece, distance: number, extras: "all" | "table" | "none"): Piece[] => {
     const back: Vec2 = [-p.face[0], -p.face[1]];
     const sofa: Piece = { type: "sofa", face: back, at: plus(p.at, p.face, distance) };
     const table = plus(sofa.at, back, 1.5);
     const right = rightOf(back);
-    const group: Piece[] = [p, sofa, { type: "coffee-table", face: back, at: table }];
+    const group: Piece[] = [p, sofa];
+    if (extras !== "none") group.push({ type: "coffee-table", face: back, at: table });
     const rug = plus(sofa.at, back, 1.2);
     if (rugFits(r, "rug", rug, back)) group.unshift({ type: "rug", face: back, at: rug });
-    if (extras) group.push({ type: "armchair", face: right, at: plus(table, right, -1.75) });
+    if (extras === "all") group.push({ type: "armchair", face: right, at: plus(table, right, -1.75) });
     return group;
   };
   const score = ({ piece, side, along }: { piece: Piece; side: Side; along: number }) =>
@@ -343,8 +344,9 @@ function living(r: Room) {
     (r.hasWindow(side, along, 1.3) ? 1.5 : 0) +
     Math.min(side.length, 5) * 0.2 -
     apart(plus(piece.at, side.n, 2), r.centre) * 0.3;
-  const seated = [[4.2, true], [3.7, true], [3.2, true], [3.7, false], [3.2, false], [2.8, false]].some(([distance, extras]) =>
-    r.best("media-console", score, (p) => set(p, distance as number, extras as boolean)),
+  // In a narrow room the way through runs between sofa and television, so the table goes first.
+  const seated = ([[4.2, "all"], [3.7, "all"], [3.2, "all"], [3.7, "table"], [3.2, "table"], [2.8, "table"], [3.2, "none"], [2.8, "none"]] as const).some(
+    ([distance, extras]) => r.best("media-console", score, (p) => set(p, distance, extras)),
   );
   // No wall suits a television, so at least somewhere to sit.
   if (!seated) r.best("sofa", ({ side, along }) => -Math.abs(along - side.length / 2) + side.length * 0.2);
@@ -372,9 +374,9 @@ function balcony(r: Room, isInside: (p: Vec2) => boolean) {
   if (!outer) return;
   const out: Vec2 = [-outer.n[0], -outer.n[1]];
   for (const from of [(k: number) => k, (k: number) => outer.length - k]) {
-    [1.1, 0.8, 0.5]
-      .flatMap((along) => [0.8, 0.6, 0.42].map((back) => plus(plus(outer.a, outer.u, from(along)), outer.n, back)))
-      .some((at) => r.place([{ type: "outdoor-chair", face: out, at }]));
+    const spots = [1.1, 0.8, 0.5].flatMap((along) => [0.8, 0.6, 0.42].map((back) => plus(plus(outer.a, outer.u, from(along)), outer.n, back)));
+    // The full chair has a side table, which a small balcony has no room for.
+    ["outdoor-chair", "outdoor-chair-compact"].some((type) => spots.some((at) => r.place([{ type, face: out, at }])));
   }
   [outer.length - 0.45, 0.45].some((along) => r.place([{ type: "plant", face: out, at: plus(plus(outer.a, outer.u, along), outer.n, 0.45) }]));
 }

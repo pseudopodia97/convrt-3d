@@ -133,7 +133,7 @@ describe.each([
     }
     for (const items of inRoom("BATHROOM")) expect(items).toEqual(expect.arrayContaining(["shower", "toilet", "vanity"]));
     for (const items of inRoom("LIVING")) expect(items).toEqual(expect.arrayContaining(["sofa", "coffee-table", "media-console"]));
-    for (const items of inRoom("BALCONY")) expect(items).toContain("outdoor-chair");
+    for (const items of inRoom("BALCONY")) expect(items.some((t) => t.startsWith("outdoor-chair"))).toBe(true);
     expect(plan.furniture.filter((f) => f.assetType === "dining-table").length).toBe(1);
     expect(plan.furniture.every((f) => isKnownAsset(f.assetType))).toBe(true);
   });
@@ -151,6 +151,15 @@ describe.each([
       expect(route.every((p) => grid.free(p) || !bare.free(p)), r.name).toBe(true);
     }
   });
+});
+
+it("seats a narrow living room with doors at both ends", () => {
+  let d: Drawing = { walls: [], openings: [], rooms: [], furniture: [] };
+  for (const [a, b] of [[[0, 0], [4, 0]], [[4, 0], [4, 7.5]], [[4, 7.5], [0, 7.5]], [[0, 7.5], [0, 0]]] as [Vec2, Vec2][]) d = addWall(d, a, b, 0.12, 2.7);
+  d = addRoom(d, box(0, 0, 4, 7.5), "LIVING").drawing;
+  const door = (wall: number, offset: number, width: number) => ({ id: `${wall}-${offset}`, wallId: d.walls[wall].id, type: "DOOR" as const, offset, width, height: 2.1, sillHeight: 0 });
+  d = { ...d, openings: [door(0, 0.75, 1), door(1, 0.8, 0.9), door(1, 5.8, 0.9), door(2, 0.3, 2.4)] };
+  expect(autoFurnish(d).map((f) => f.assetType)).toEqual(expect.arrayContaining(["sofa", "media-console"]));
 });
 
 it("furnishes one room and leaves the others alone", () => {

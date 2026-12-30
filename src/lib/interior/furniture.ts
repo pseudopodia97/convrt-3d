@@ -316,7 +316,7 @@ function wardrobe(kit: Kit) {
   kit.box("oakPanel", [1.83, 0.03, 0.6], [0, 2.395, -0.01], { radius: 0.004 });
 }
 
-function outdoorChair(kit: Kit) {
+function outdoorChair(kit: Kit, withTable: boolean) {
   for (const side of [-1, 1]) {
     kit.box("oakPanel", [0.05, 0.022, 0.74], [side * 0.36, 0.58, 0], { radius: 0.009 });
     for (const z of [-0.33, 0.33]) kit.rod("bronze", 0.014, 0.57, [side * 0.36, 0.285, z], { sides: 14 });
@@ -333,6 +333,7 @@ function outdoorChair(kit: Kit) {
   piping(kit, "linen", [0.665, 0.645], [0, 0.4, 0.01], 0.05);
   kit.soft("linen", [0.64, 0.42, 0.15], [0, 0.61, -0.25], { radius: 0.06, crown: 0.03, rot: [-0.18, 0, 0], seed: 4 });
   kit.pillow("slate", [0.46, 0.3, 0.13], [0.03, 0.57, -0.1], [-0.35, 0.08, 0.05], 3);
+  if (!withTable) return;
   // Round side table with a drink and something to read
   kit.place([-0.62, 0, 0.04], 0.4, () => {
     kit.rod("bronze", 0.14, 0.014, [0, 0.007, 0], { sides: 36 });
@@ -402,7 +403,8 @@ const CATALOG: Record<string, (kit: Kit, space: Space, item: FurnitureItem) => v
   vanity,
   toilet,
   shower,
-  "outdoor-chair": outdoorChair,
+  "outdoor-chair": (kit) => outdoorChair(kit, true),
+  "outdoor-chair-compact": (kit) => outdoorChair(kit, false),
   "coffee-table": coffeeTableTop,
   "media-console": consoleTop,
 };
