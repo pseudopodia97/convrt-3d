@@ -53,7 +53,8 @@ const OPEN_ROOF_SUN = 0.6;
 const OUTDOOR_SKY: Record<LightingPreset, number> = { DAY: 1.7, GOLDEN_HOUR: 1.9, NIGHT: 0.5 };
 /** Bounced room light has no place outside, and at night it would grey out the whole city. */
 const OUTDOOR_FILL: Record<LightingPreset, number> = { DAY: 0.35, GOLDEN_HOUR: 0.3, NIGHT: 0.05 };
-const OUTDOOR_SUN = 0.95;
+/** Low sun hits a facade square on, so it needs holding back to keep pale slabs from glowing. */
+const OUTDOOR_SUN: Record<LightingPreset, number> = { DAY: 0.85, GOLDEN_HOUR: 0.62, NIGHT: 0.62 };
 const LOW_SUN = new Color("#ffa45c");
 const HIGH_SUN = new Color("#fff3e2");
 
@@ -156,7 +157,7 @@ export function SceneEnvironment({ shadowRadius = 12, shadowCenterY = 0 }: Scene
     easing.damp(l, "hour", sunHour, 0.45, dt);
     const { direction, elevationDeg } = sunPosition({ ...site, hour: l.hour });
 
-    const sunLevel = { TOWER: OUTDOOR_SUN, DOLLHOUSE: OPEN_ROOF_SUN, ROOM: 1 }[viewMode];
+    const sunLevel = { TOWER: OUTDOOR_SUN[lightingPreset], DOLLHOUSE: OPEN_ROOF_SUN, ROOM: 1 }[viewMode];
     easing.damp(l, "roof", sunLevel, 0.5, dt);
     easing.damp(l, "sky", viewMode === "TOWER" ? OUTDOOR_SKY[lightingPreset] : 1, 0.5, dt);
     if (sun.current) {

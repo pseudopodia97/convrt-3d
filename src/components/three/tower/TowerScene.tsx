@@ -8,10 +8,12 @@ import {
   type TowerLayout,
   type TowerProject,
 } from "@/lib/geometry/towerLayout";
+import { NO_FILTERS } from "@/lib/units/filterUnits";
 import { useViewerStore } from "@/store/useViewerStore";
 import type { Vec3 } from "@/types/project";
 import { getCamera } from "../cameraApi";
 import SceneCanvas from "../SceneCanvas";
+import { CustomExterior } from "./CustomExterior";
 import { FloorHitboxes } from "./FloorHitboxes";
 import { ParametricTower } from "./ParametricTower";
 import { SiteContext } from "./SiteContext";
@@ -21,24 +23,32 @@ import { SunPath } from "./SunPath";
 const reachOf = ({ bounds: b }: TowerLayout) =>
   Math.hypot(Math.max(-b.x0, b.x1), Math.max(-b.z0, b.z1));
 
+/**
+ * On a phone the panels cover the lower part of the screen, so views look lower to lift their
+ * subject into the clear part. A share of the camera's distance.
+ */
+const PORTRAIT_DROP = 0.13;
+const isPortrait = () => window.innerWidth < window.innerHeight;
+
 /** South-west by the project's own north, where the afternoon sun falls. */
 function overviewPose(layout: TowerLayout, northAngleDeg: number, portrait: boolean): CameraPose {
   const bearing = ((222 + northAngleDeg) * Math.PI) / 180;
-  const distance = Math.max(layout.height * 1.78, reachOf(layout) * 4) * (portrait ? 1.35 : 1);
+  const distance = Math.max(layout.height * 1.78, reachOf(layout) * 4) * (portrait ? 1.5 : 1);
   const { height } = layout;
   return {
     position: [Math.sin(bearing) * distance, height * 0.42 + 6, -Math.cos(bearing) * distance],
-    target: [0, height * 0.46, 0],
+    target: [0, height * 0.46 - (portrait ? distance * PORTRAIT_DROP * 0.3 : 0), 0],
   };
 }
 
 function floorPose(layout: TowerLayout, floor: number, from: Vec3): CameraPose {
   const level = floorLevel(layout, floor);
   const angle = Math.atan2(from[0], from[2]);
-  const distance = reachOf(layout) + 38;
+  const portrait = isPortrait();
+  const distance = (reachOf(layout) + 38) * (portrait ? 1.5 : 1);
   return {
     position: [Math.sin(angle) * distance, Math.max(9, level + 11), Math.cos(angle) * distance],
-    target: [0, level + 1, 0],
+    target: [0, level + 1 - (portrait ? distance * PORTRAIT_DROP : 0), 0],
   };
 }
 
@@ -71,19 +81,26 @@ export default function TowerScene({ project, children }: {
   const layout = useMemo(() => buildTowerLayout(project), [project]);
   const { site, location } = project;
   const overview = useMemo(
-    () => overviewPose(layout, location.northAngleDeg, window.innerWidth < window.innerHeight),
+    () => overviewPose(layout, location.northAngleDeg, isPortrait()),
     [layout, location.northAngleDeg],
   );
   const reach = reachOf(layout);
   const orbit = useMemo(
-    () => ({ min: reach + 16, max: Math.max(layout.height * 2.4, reach * 6) }),
-    [reach, layout.height],
+    () => ({ min: reach + 16, max: Math.hypot(overview.position[0], overview.position[2]) * 1.35 }),
+    [reach, overview],
   );
 
   useEffect(() => {
     const { lat, northAngleDeg } = location;
     useViewerStore.getState().setSite({ lat, northAngleDeg });
-    return () => useViewerStore.setState({ selectedFloor: null, hoveredFloor: null });
+    return () =>
+      useViewerStore.setState({
+        selectedFloor: null,
+        hoveredFloor: null,
+        filters: NO_FILTERS,
+        showSunPath: false,
+        sunInUse: false,
+      });
   }, [location]);
 
   return (
@@ -96,7 +113,16 @@ export default function TowerScene({ project, children }: {
       towerOrbit={orbit}
     >
       <Suspense fallback={null}>
-        <ParametricTower layout={layout} style={site.facadeStyle} />
+        {site.customExteriorGlbUrl ? (
+          <CustomExterior
+            key={site.customExteriorGlbUrl}
+            url={site.customExteriorGlbUrl}
+            layout={layout}
+            fallback={<ParametricTower layout={layout} style={site.facadeStyle} />}
+          />
+        ) : (
+          <ParametricTower layout={layout} style={site.facadeStyle} />
+        )}
       </Suspense>
       <SiteContext layout={layout} plotWidth={site.plotWidthM} plotDepth={site.plotDepthM} />
       <FloorHitboxes layout={layout} project={project} />

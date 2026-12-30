@@ -2,7 +2,7 @@
 
 import { useSearchParams } from "next/navigation";
 import { useEffect, useMemo } from "react";
-import { LightingControls } from "@/components/hud/LightingControls";
+import { TowerHud } from "@/components/hud/TowerHud";
 import { TowerStage } from "@/components/three/tower/TowerStage";
 import type { LightingPreset } from "@/lib/geometry/sunPosition";
 import type { TowerProject } from "@/lib/geometry/towerLayout";
@@ -14,6 +14,7 @@ export function TowerView({ base }: { base: TowerProject }) {
   const params = useSearchParams();
   const style = params.get("style") as FacadeStyle | null;
   const floors = Number(params.get("floors")) || base.site.towerFloors;
+  const model = params.get("model") ?? undefined;
   const light = params.get("light") as LightingPreset | null;
   const project = useMemo(() => {
     const units = Array.from({ length: Math.ceil(floors / base.site.towerFloors) }, (_, i) =>
@@ -21,9 +22,9 @@ export function TowerView({ base }: { base: TowerProject }) {
     )
       .flat()
       .filter((u) => u.floor <= floors);
-    const site = { ...base.site, towerFloors: floors, facadeStyle: style ?? base.site.facadeStyle };
+    const site = { ...base.site, towerFloors: floors, facadeStyle: style ?? base.site.facadeStyle, customExteriorGlbUrl: model };
     return { ...base, units, site };
-  }, [base, floors, style]);
+  }, [base, floors, style, model]);
   useEffect(() => {
     if (light) useViewerStore.getState().setLightingPreset(light);
   }, [light]);
@@ -33,9 +34,7 @@ export function TowerView({ base }: { base: TowerProject }) {
       <TowerStage project={project}>
         <RigProbe />
       </TowerStage>
-      <div className="absolute bottom-6 left-6">
-        <LightingControls />
-      </div>
+      <TowerHud project={project} />
     </>
   );
 }

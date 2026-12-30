@@ -80,13 +80,14 @@ const GLASS_EMISSIVE = /* glsl */ `
     vec2 wall = vec2(vPane.y + vLocal.x * vSize.x, (vLocal.y + 0.5) * vSize.y);
     totalEmissiveRadiance += roomBehind(normalize(vEye), wall, vPane.x, vSize.y, night, curtain);
   }
-  totalEmissiveRadiance += vec3(1.0, 0.72, 0.38) * floorGlow * 0.12;
+  totalEmissiveRadiance += vec3(1.0, 0.6, 0.25) * floorGlow * 0.16;
 `;
 
 /** The slab edge lights up on the floor being pointed at. */
 const EDGE_GLOW = /* glsl */ `
   float edge = 1.0 - step(0.5, abs(vFace.y));
-  totalEmissiveRadiance += vec3(1.0, 0.66, 0.30) * floorGlow * edge * 2.2;
+  diffuseColor.rgb *= 1.0 - 0.85 * floorGlow * edge;
+  totalEmissiveRadiance += vec3(1.0, 0.44, 0.10) * floorGlow * edge * 3.0;
 `;
 
 /** Balcony ceilings glow where the uplights below would reach them. */
@@ -99,9 +100,9 @@ const SOFFIT_GLOW = /* glsl */ `
 `;
 
 const PALETTE: Record<FacadeStyle, { slab: string; wall: string; glass: string }> = {
-  GLASS: { slab: "#f1ede6", wall: "#cfc6b8", glass: "#26343c" },
+  GLASS: { slab: "#dcd6cb", wall: "#cfc6b8", glass: "#26343c" },
   MODERN_CONCRETE: { slab: "#cbc6be", wall: "#c4beb5", glass: "#2a343a" },
-  TERRACE: { slab: "#efe7da", wall: "#b98f69", glass: "#2b3637" },
+  TERRACE: { slab: "#dad0c1", wall: "#b98f69", glass: "#2b3637" },
 };
 
 function build(style: FacadeStyle) {

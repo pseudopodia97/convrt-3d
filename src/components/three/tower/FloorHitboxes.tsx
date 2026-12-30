@@ -60,6 +60,11 @@ export function FloorHitboxes({ layout, project }: { layout: TowerLayout; projec
     };
     update();
     return useViewerStore.subscribe((s, before) => {
+      // Selecting from the list or panel moves the tower out from under a resting mouse.
+      if (s.selectedFloor !== before.selectedFloor && s.hoveredFloor !== null) {
+        setAnchor(null);
+        s.setHoveredFloor(null);
+      }
       if (
         s.filters !== before.filters ||
         s.hoveredFloor !== before.hoveredFloor ||
@@ -84,6 +89,8 @@ export function FloorHitboxes({ layout, project }: { layout: TowerLayout; projec
   useEffect(() => () => useViewerStore.getState().setHoveredFloor(null), []);
 
   const move = (e: ThreeEvent<PointerEvent>) => {
+    // Every box along the line of sight gets this event, nearest first. Only the first counts.
+    e.stopPropagation();
     // A finger has no hover: a tap goes straight to selecting.
     if (e.pointerType !== "mouse" || e.instanceId === undefined) return;
     const state = useViewerStore.getState();

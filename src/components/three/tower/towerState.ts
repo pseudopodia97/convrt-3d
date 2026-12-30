@@ -3,9 +3,9 @@ import { DataTexture, NearestFilter, RGBAFormat, UnsignedByteType, type Material
 /** Covers the tallest tower the schema allows, plus index 0 for the lobby and roof. */
 const MAX_FLOORS = 128;
 
-/** One texel per floor. Red: how well the floor matches the filters. Green: highlight. */
+/** One texel per floor. Red: matches the filters. Green: highlight. Blue: a filter is on. */
 const data = new Uint8Array(MAX_FLOORS * 4).fill(255);
-for (let i = 0; i < MAX_FLOORS; i++) data[i * 4 + 1] = 0;
+for (let i = 0; i < MAX_FLOORS; i++) data[i * 4 + 1] = data[i * 4 + 2] = 0;
 const floors = new DataTexture(data, MAX_FLOORS, 1, RGBAFormat, UnsignedByteType);
 floors.minFilter = floors.magFilter = NearestFilter;
 floors.needsUpdate = true;
@@ -33,6 +33,7 @@ export interface FloorTargets {
 export function stepFloors({ matching, hovered, selected }: FloorTargets, delta: number) {
   const ease = 1 - Math.exp(-delta * 9);
   let changed = false;
+  const filtering = matching ? 255 : 0;
   for (let i = 0; i < MAX_FLOORS; i++) {
     const match = i === 0 || !matching || matching.has(i) ? 1 : 0;
     const glow = i === 0 ? 0 : i === hovered ? 1 : i === selected ? 0.7 : 0;
@@ -40,9 +41,10 @@ export function stepFloors({ matching, hovered, selected }: FloorTargets, delta:
     current.glow[i] += (glow - current.glow[i]) * ease;
     const m = Math.round(current.match[i] * 255);
     const g = Math.round(current.glow[i] * 255);
-    if (data[i * 4] !== m || data[i * 4 + 1] !== g) {
+    if (data[i * 4] !== m || data[i * 4 + 1] !== g || data[i * 4 + 2] !== filtering) {
       data[i * 4] = m;
       data[i * 4 + 1] = g;
+      data[i * 4 + 2] = filtering;
       changed = true;
     }
   }

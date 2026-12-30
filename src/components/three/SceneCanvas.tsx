@@ -41,7 +41,7 @@ export default function SceneCanvas({
       shadows="percentage"
       // SMAA handles edges, and PostFX handles tone mapping.
       gl={{ antialias: false, powerPreference: "high-performance", stencil: false }}
-      camera={{ fov: 42, near: 0.04, far: 1200, position: initialPose.position }}
+      camera={{ fov: 42, near: 0.04, far: 2600, position: initialPose.position }}
       onCreated={({ gl }) => {
         // Glass re-renders the scene behind it; low resolution isn't noticeable through glass.
         gl.transmissionResolutionScale = 0.35;

@@ -17,6 +17,8 @@ interface ViewerState {
   filters: UnitFilters;
   /** Keeps the compass and sun arc on screen. */
   showSunPath: boolean;
+  /** True while the sun slider is being used, which shows the sun path too. */
+  sunInUse: boolean;
   selectedUnitId: string | null;
   activeRoomId: string | null;
   /** Always derived from sunHour, so the two can't disagree. */
@@ -37,6 +39,7 @@ interface ViewerState {
   setSelectedFloor: (selectedFloor: number | null) => void;
   setFilters: (filters: Partial<UnitFilters>) => void;
   setShowSunPath: (showSunPath: boolean) => void;
+  setSunInUse: (sunInUse: boolean) => void;
 }
 
 const presetAt = (hour: number, lat: number) =>
@@ -48,6 +51,7 @@ export const useViewerStore = create<ViewerState>()((set) => ({
   selectedFloor: null,
   filters: NO_FILTERS,
   showSunPath: false,
+  sunInUse: false,
   selectedUnitId: null,
   activeRoomId: null,
   lightingPreset: "GOLDEN_HOUR",
@@ -72,4 +76,5 @@ export const useViewerStore = create<ViewerState>()((set) => ({
   setSelectedFloor: (selectedFloor) => set({ selectedFloor }),
   setFilters: (filters) => set((s) => ({ filters: { ...s.filters, ...filters } })),
   setShowSunPath: (showSunPath) => set({ showSunPath }),
+  setSunInUse: (sunInUse) => set({ sunInUse }),
 }));

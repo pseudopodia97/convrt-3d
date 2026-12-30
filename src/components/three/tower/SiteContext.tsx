@@ -209,7 +209,7 @@ function HazeDome() {
   });
   return (
     <mesh ref={mesh} material={material} renderOrder={-10} frustumCulled={false}>
-      <sphereGeometry args={[1000, 48, 32]} />
+      <sphereGeometry args={[2300, 48, 32]} />
     </mesh>
   );
 }
@@ -263,7 +263,7 @@ export function SiteContext({ layout, plotWidth, plotDepth }: {
       <primitive object={haze} attach="fog" />
       <HazeDome />
       <mesh material={m.ground} rotation-x={-Math.PI / 2} position-y={-0.02} receiveShadow>
-        <circleGeometry args={[REACH * 1.6, 64]} />
+        <circleGeometry args={[2200, 96]} />
       </mesh>
       <mesh material={m.kerb} position-y={0.02} receiveShadow>
         <boxGeometry args={[(hx + VERGE) * 2, 0.12, (hz + VERGE) * 2]} />

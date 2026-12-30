@@ -1,9 +1,9 @@
 "use client";
 
-import { Html, Line } from "@react-three/drei";
+import { Line } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
 import { useMemo, useRef } from "react";
-import { Color, type Group, type Mesh } from "three";
+import { CanvasTexture, Color, SRGBColorSpace, type Mesh } from "three";
 import { sunPosition } from "@/lib/geometry/sunPosition";
 import { useViewerStore } from "@/store/useViewerStore";
 import type { Vec3 } from "@/types/project";
@@ -11,11 +11,39 @@ import type { Vec3 } from "@/types/project";
 const GOLD = new Color("#c8a56a").multiplyScalar(1.4);
 const DIRECTIONS = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];
 
+const BADGE_TINT = new Color(1.1, 1.1, 1.1);
+const SUN = new Color("#ffcf87").multiplyScalar(3);
+
+const badges = new Map<string, CanvasTexture>();
+/** A lettered disc drawn in the scene, so the tower hides the ones behind it. */
+function badge(label: string) {
+  let texture = badges.get(label);
+  if (texture) return texture;
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = 128;
+  const ctx = canvas.getContext("2d")!;
+  ctx.fillStyle = "#1c1814";
+  ctx.beginPath();
+  ctx.arc(64, 64, 58, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = "#c8a56a";
+  ctx.lineWidth = 3;
+  ctx.stroke();
+  ctx.fillStyle = "#f4efe6";
+  ctx.font = `${label.length === 1 ? 68 : 50}px Georgia, serif`;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText(label, 64, 68);
+  texture = new CanvasTexture(canvas);
+  texture.colorSpace = SRGBColorSpace;
+  badges.set(label, texture);
+  return texture;
+}
+
 /** Compass ring on the plaza and the sun's arc above it, for judging light and Vastu. */
 export function SunPath({ radius }: { radius: number }) {
-  const show = useViewerStore((s) => s.showSunPath);
+  const show = useViewerStore((s) => s.showSunPath || s.sunInUse);
   const site = useViewerStore((s) => s.site);
-  const group = useRef<Group>(null);
   const sun = useRef<Mesh>(null);
 
   const { ring, arc, ticks } = useMemo(() => {
@@ -49,22 +77,20 @@ export function SunPath({ radius }: { radius: number }) {
 
   if (!show) return null;
   return (
-    <group ref={group}>
+    <group>
       <Line points={ring} color={GOLD} lineWidth={1.5} transparent opacity={0.8} />
       <Line points={arc} color={GOLD} lineWidth={2} dashed dashSize={2} gapSize={1.4} />
       {ticks.map(({ label, from, to, at }) => (
         <group key={label}>
           <Line points={[from, to]} color={GOLD} lineWidth={label.length === 1 ? 2.5 : 1.5} />
-          <Html position={at} center zIndexRange={[1, 0]} className="pointer-events-none">
-            <span className={label.length === 1 ? "font-display text-lg text-ivory" : "text-xs text-stone"}>
-              {label}
-            </span>
-          </Html>
+          <sprite position={[at[0], label.length === 1 ? 3.2 : 2.4, at[2]]} scale={label.length === 1 ? 6 : 4.2}>
+            <spriteMaterial map={badge(label)} color={BADGE_TINT} fog={false} depthWrite={false} />
+          </sprite>
         </group>
       ))}
       <mesh ref={sun}>
         <sphereGeometry args={[2.2, 32, 16]} />
-        <meshBasicMaterial color={new Color("#ffcf87").multiplyScalar(3)} fog={false} />
+        <meshBasicMaterial color={SUN} fog={false} />
       </mesh>
     </group>
   );

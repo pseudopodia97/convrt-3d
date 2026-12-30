@@ -35,7 +35,17 @@ Plan geometry is in meters. Plan `[x, y]` maps to world `[x, 0, y]`; Y is up. `O
 - three.js ignores a bump map when a normal map is set.
 - Transmission glass is for close-ups only; each use re-renders the scene.
 - Use local HDRIs, never drei's `preset=`, which loads from a third-party CDN.
+- Anything mounted under `<Canvas>` with overlapping instances must call `e.stopPropagation()` first in its pointer handlers, or the farthest hit wins.
 - `customExteriorGlbUrl` and `customInteriorGlbUrl` replace the procedural mesh when set.
+
+## Tower
+
+- `lib/geometry/towerLayout.ts` places each floor's homes as a pinwheel round a 9 m lift core, balcony side outwards. `facade.ts` turns that into parts, and `Instances` draws each kind of part in one call.
+- Every part carries its floor number. `towerState.ts` holds one texel per floor (filter match, highlight), written once per frame. Wrap new tower materials in `floorAware` so they dim and glow with the rest.
+- `SceneEnvironment` has separate `OUTDOOR_*` levels for the tower view. Rooms don't use them.
+- Haze starts just behind the tower, so the tower itself is never foggy.
+- A custom exterior model must be in meters, Y up, standing on y = 0 with the lift core at the origin.
+- **Check:** `/dev/tower?style=TERRACE&floors=60&light=NIGHT&model=/path.glb`. All parameters are optional.
 
 ## Visual direction
 
@@ -49,8 +59,7 @@ Bright, airy luxury interiors with real contrast: fixtures and the sun light the
 
 Still to build, by milestone:
 
-- **M2 tower:** warm recessed uplights along balcony edges, dark bronze balcony frames, warm interior glow behind glazing.
-- **M3 dollhouse:** `TrayCeiling`, baseboards and framed windows generated from the floor plan; an accent-wall field in the schema, with oak slats behind the primary bed and the living art wall; pendant cluster over dining, linear pendant over the island, wall-to-wall upholstered headboard with a linear backlight, glowing bedside lamps, art with picture lights, rugs and plants in the seed.
+- **M3 dollhouse:** an "Enter home" action in `FloorPanel`; `TrayCeiling`, baseboards and framed windows generated from the floor plan; an accent-wall field in the schema, with oak slats behind the primary bed and the living art wall; pendant cluster over dining, linear pendant over the island, wall-to-wall upholstered headboard with a linear backlight, glowing bedside lamps, art with picture lights, rugs and plants in the seed.
 - **M4 walkthrough HUD:** bottom-left "Floor • Unit" eyebrow, large serif room title, "Look around in 360°" and "Back to Floor Plan" pills; top-right champagne "Book a site visit"; right-side vertical room thumbnails.
 
 ## Version pins

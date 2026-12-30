@@ -23,13 +23,21 @@ export const locationSchema = z.object({
   northAngleDeg: z.number(),
 }) satisfies z.ZodType<ProjectLocation>;
 
+/** A model on this site or over https, so a project can't point the viewer at anything else. */
+export const modelUrl = z
+  .string()
+  .refine(
+    (url) => /^\/(?![/\\])/.test(url) || (URL.canParse(url) && new URL(url).protocol === "https:"),
+    "Use an https link or a path on this site",
+  );
+
 export const siteSchema = z.object({
   plotWidthM: positive,
   plotDepthM: positive,
   towerFloors: z.number().int().min(1).max(120),
   floorHeightM: z.number().min(2.4).max(6),
   facadeStyle: z.enum(["GLASS", "MODERN_CONCRETE", "TERRACE"]),
-  customExteriorGlbUrl: z.string().optional(),
+  customExteriorGlbUrl: modelUrl.optional(),
 }) satisfies z.ZodType<ProjectSite>;
 
 export const wallSchema = z.object({
@@ -81,7 +89,7 @@ export const templateSchema = z.object({
   openings: z.array(openingSchema),
   rooms: z.array(roomSchema),
   furniture: z.array(furnitureSchema),
-  customInteriorGlbUrl: z.string().optional(),
+  customInteriorGlbUrl: modelUrl.optional(),
 }) satisfies z.ZodType<FloorPlanTemplate>;
 
 export const unitSchema = z.object({
