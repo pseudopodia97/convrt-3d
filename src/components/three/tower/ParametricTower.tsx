@@ -48,7 +48,9 @@ export function ParametricTower({ layout, style }: { layout: TowerLayout; style:
       <Instances parts={facade.glass} material={m.glass} receiveShadow />
       <Instances parts={facade.frames} material={m.frames} receiveShadow />
       <Instances parts={facade.railCaps} material={m.frames} receiveShadow />
+      <Instances parts={facade.fins} material={m.frames} castShadow receiveShadow />
       <Instances parts={facade.uplights} material={m.uplights} />
+      <Instances parts={facade.strips} material={m.strips} />
       <Instances parts={troughs} material={m.frames} receiveShadow />
       <Instances parts={leaves} material={m.leaves} shape={leafShape} castShadow receiveShadow />
       <Instances parts={facade.railGlass} material={m.railGlass} renderOrder={2} />

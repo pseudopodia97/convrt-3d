@@ -1,4 +1,4 @@
-import { DataTexture, NearestFilter, RGBAFormat, UnsignedByteType, type Material } from "three";
+import { DataTexture, NearestFilter, RGBAFormat, UnsignedByteType, Vector2, type Material } from "three";
 
 /** Covers the tallest tower the schema allows, plus index 0 for the lobby and roof. */
 const MAX_FLOORS = 128;
@@ -15,6 +15,8 @@ export const towerUniforms = {
   floorState: { value: floors },
   /** 0 in daylight, 1 at night. */
   night: { value: 0 },
+  /** Height, and distance from the axis to the facade, for reflections on the ground. */
+  towerSize: { value: new Vector2(98, 17) },
 };
 
 const current = {

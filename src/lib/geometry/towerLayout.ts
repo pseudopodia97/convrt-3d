@@ -188,7 +188,7 @@ const rectOf = ([ax, az]: Vec2, [bx, bz]: Vec2): Rect => ({
   z1: Math.max(az, bz),
 });
 
-function sidesOf(r: Rect, home: number): FacadeEdge[] {
+export function sidesOf(r: Rect, home: number): FacadeEdge[] {
   const edge = (a: Vec2, b: Vec2, facing: Facing): FacadeEdge => ({
     a,
     b,

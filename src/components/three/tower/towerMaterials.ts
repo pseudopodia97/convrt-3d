@@ -14,7 +14,7 @@ const ROOM_FUNCTIONS = /* glsl */ `
     p += dot(p, p + 45.32);
     return fract(p.x * p.y);
   }
-  vec3 roomBehind(vec3 dir, vec2 wall, float home, float height, float night, out float curtain) {
+  vec3 roomBehind(vec3 dir, vec2 wall, float home, float shared, float height, float night, out float curtain) {
     const float W = 4.8;
     const float D = 5.0;
     float cell = floor(wall.x / W);
@@ -30,7 +30,7 @@ const ROOM_FUNCTIONS = /* glsl */ `
     vec3 hit = p + d * t;
 
     vec3 paint = mix(vec3(0.80, 0.76, 0.70), vec3(0.62, 0.66, 0.68), step(0.75, tone));
-    vec3 oak = vec3(0.50, 0.34, 0.20);
+    vec3 oak = vec3(0.44, 0.35, 0.26);
     vec3 surface;
     if (t == ty) {
       surface = d.y > 0.0 ? vec3(0.92, 0.88, 0.82) : mix(oak, vec3(0.74, 0.70, 0.64), step(0.5, tone));
@@ -58,8 +58,12 @@ const ROOM_FUNCTIONS = /* glsl */ `
     }
 
     float evening = smoothstep(0.0, 1.0, night);
-    float on = step(pick, mix(0.05, 0.66, evening));
-    vec3 lit = surface * lamp * vec3(1.0, 0.64, 0.34) * mix(0.55, 1.15, evening);
+    // Rooms of one home share a mood, and dimmer levels vary smoothly, so the facade reads as
+    // lived-in homes and not as an on-off grid. Even a room with its lights off catches some glow.
+    float mood = mix(hash(vec2(home, 4.2)), pick, 0.4);
+    float dimmer = mix(0.2, 0.8, smoothstep(0.12, 0.85, mood));
+    float on = max(mix(step(pick, 0.05), dimmer, evening), shared * mix(0.3, 0.95, evening));
+    vec3 lit = surface * lamp * vec3(1.0, 0.68, 0.4) * mix(0.55, 1.0, evening);
     vec3 dark = surface * mix(vec3(0.10, 0.11, 0.12) * exp(-hit.z * 0.22), vec3(0.006, 0.008, 0.013), evening);
 
     // Sheer curtains gathered at the sides of the room.
@@ -78,7 +82,7 @@ const GLASS_EMISSIVE = /* glsl */ `
   if (abs(vFace.z) > 0.5) {
     float curtain;
     vec2 wall = vec2(vPane.y + vLocal.x * vSize.x, (vLocal.y + 0.5) * vSize.y);
-    totalEmissiveRadiance += roomBehind(normalize(vEye), wall, vPane.x, vSize.y, night, curtain);
+    totalEmissiveRadiance += roomBehind(normalize(vEye), wall, vPane.x, vPane.z, vSize.y, night, curtain);
   }
   totalEmissiveRadiance += vec3(1.0, 0.6, 0.25) * floorGlow * 0.16;
 `;
@@ -127,10 +131,10 @@ function build(style: FacadeStyle) {
     ),
     railGlass: floorAware(
       new MeshStandardMaterial({
-        color: "#a9bcc0",
+        color: "#26302f",
         roughness: 0.05,
         transparent: true,
-        opacity: 0.22,
+        opacity: 0.5,
         depthWrite: false,
       }),
     ),
@@ -141,6 +145,10 @@ function build(style: FacadeStyle) {
         emissiveIntensity: 0,
       }),
       `totalEmissiveRadiance += vec3(1.0, 0.46, 0.15) * ${(GLOW_MIN * 1.5).toFixed(1)} * night;`,
+    ),
+    strips: floorAware(
+      new MeshStandardMaterial({ color: "#d9cbb4" }),
+      `totalEmissiveRadiance += vec3(1.0, 0.6, 0.28) * ${GLOW_MIN.toFixed(1)} * mix(0.12, 1.0, night);`,
     ),
     leaves: floorAware(new MeshStandardMaterial({ color: "#5d7348", roughness: 0.9 })),
   };

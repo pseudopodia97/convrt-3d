@@ -3,6 +3,7 @@ import {
   floorLevel,
   PODIUM_HEIGHT,
   pointOn,
+  sidesOf,
   type FacadeEdge,
   type FloorPlate,
   type Rect,
@@ -27,6 +28,8 @@ export interface Pane extends Part {
   home: number;
   /** Distance of the pane's centre along its wall. */
   along: number;
+  /** Shared spaces such as the lobby, whose lights are always on after dark. */
+  lit?: boolean;
 }
 
 export interface Facade {
@@ -38,6 +41,10 @@ export interface Facade {
   railGlass: Part[];
   railCaps: Part[];
   uplights: Part[];
+  /** Linear lights of the crown. */
+  strips: Part[];
+  /** Slim bronze pieces: balcony fins, pergola blades and posts. */
+  fins: Part[];
   planters: Part[];
 }
 
@@ -76,18 +83,18 @@ function addRail(f: Facade, e: FacadeEdge, y: number, floor: number, inset = 0.0
   f.railCaps.push(onEdge(e, 0, e.length, y + RAIL, y + RAIL + 0.045, 0.06, -inset, floor));
 }
 
-function addGlazing(f: Facade, e: FacadeEdge, from: number, to: number, y0: number, y1: number, floor: number, home: number) {
+function addGlazing(f: Facade, e: FacadeEdge, from: number, to: number, y0: number, y1: number, floor: number, home: number, lit = false) {
   const stops = bays(from, to);
   stops.forEach((at, i) => {
     f.frames.push(onEdge(e, at - MULLION / 2, at + MULLION / 2, y0, y1, 0.14, -0.05, floor));
     if (i === 0) return;
-    f.glass.push({ ...onEdge(e, stops[i - 1], at, y0, y1, 0.02, -0.08, floor), home, along: (stops[i - 1] + at) / 2 });
+    f.glass.push({ ...onEdge(e, stops[i - 1], at, y0, y1, 0.02, -0.08, floor), home, along: (stops[i - 1] + at) / 2, lit });
   });
 }
 
 function addFloor(f: Facade, plate: FloorPlate, style: FacadeStyle, level: number, height: number, floor: number) {
   const top = level + height - SLAB;
-  const overhang = style === "MODERN_CONCRETE" ? 0.06 : 0.22;
+  const overhang = style === "MODERN_CONCRETE" ? 0.18 : 0.5;
   const slabY = level - SLAB / 2;
   for (const h of plate.homes) f.slabs.push(rectPart(h.rect, slabY, SLAB, floor, overhang));
 
@@ -128,6 +135,10 @@ function addFloor(f: Facade, plate: FloorPlate, style: FacadeStyle, level: numbe
     for (const rail of b.rails) addRail(f, rail, level, floor);
     const front = b.rails.find((r) => r.angle === plate.homes[b.home].angle);
     if (!front) continue;
+    // Full-height fins at both ends frame each balcony as a bay of its own.
+    for (const at of [0.06, front.length - 0.06]) {
+      f.fins.push(onEdge(front, at - 0.04, at + 0.04, level, top, 0.32, -0.16, floor));
+    }
     const lamps = Math.max(2, Math.round(front.length / 1.8));
     for (let i = 0; i < lamps; i++) {
       const at = ((i + 0.5) / lamps) * front.length;
@@ -136,6 +147,62 @@ function addFloor(f: Facade, plate: FloorPlate, style: FacadeStyle, level: numbe
     // Planting on roughly a third of balconies, in a pattern that doesn't line up between floors.
     if ((floor * 7 + b.home * 5) % 3 === 0) {
       f.planters.push(onEdge(front, 0.25, front.length * 0.42, level, level + 0.5, 0.4, -0.55, floor));
+    }
+  }
+}
+
+const LOUNGE_HEIGHT = 4.6;
+
+const grow = (r: Rect, by: number): Rect => ({
+  x0: r.x0 - by,
+  z0: r.z0 - by,
+  x1: r.x1 + by,
+  z1: r.z1 + by,
+});
+
+/** A glazed sky lounge under a lit canopy, ringed by a pergola, above a planted roof terrace. */
+function addCrown(f: Facade, layout: TowerLayout) {
+  const roof = layout.plates[layout.plateOfFloor[layout.floors - 1]];
+  const top = layout.height;
+  for (const h of roof.homes) f.slabs.push(rectPart(h.rect, top - SLAB / 2, SLAB, 0, 0.6));
+  f.slabs.push(rectPart(roof.core, top - SLAB / 2, SLAB, 0));
+  for (const e of roof.edges) {
+    if (e.home < 0) continue;
+    addRail(f, e, top, 0, 0.1);
+    f.strips.push(onEdge(e, 0, e.length, top - SLAB - 0.12, top - SLAB - 0.01, 0.08, 0.46, 0));
+    if (e.length > 3) f.planters.push(onEdge(e, 0.8, e.length - 0.8, top, top + 0.55, 0.5, -0.75, 0));
+  }
+
+  // Unusual layouts may leave open air around the core, so the lounge needs roof under its corners.
+  const onRoof = (x: number, z: number) =>
+    roof.homes.some(({ rect: h }) => x >= h.x0 && x <= h.x1 && z >= h.z0 && z <= h.z1);
+  const supported = (r: Rect) =>
+    onRoof(r.x0, r.z0) && onRoof(r.x1, r.z0) && onRoof(r.x0, r.z1) && onRoof(r.x1, r.z1);
+  const lounge = [3.2, 1.6].map((by) => grow(roof.core, by)).find(supported) ?? roof.core;
+  const ceiling = top + LOUNGE_HEIGHT;
+  for (const side of sidesOf(lounge, 0)) {
+    addGlazing(f, side, 0, side.length, top, ceiling, 0, 3, true);
+  }
+  const canopy = grow(lounge, 1.3);
+  f.slabs.push(rectPart(canopy, ceiling + 0.16, 0.32, 0));
+  for (const side of sidesOf(canopy, 0)) {
+    f.strips.push(onEdge(side, 0.1, side.length - 0.1, ceiling - 0.1, ceiling, 0.1, -0.05, 0));
+  }
+  f.walls.push(rectPart(roof.core, ceiling + 1.2, 1.8, 0, -1.5));
+
+  // The pergola cantilevers from the canopy, with posts wherever there is roof to stand on.
+  const ring = grow(canopy, 2.6);
+  for (const side of sidesOf(ring, 0)) {
+    f.fins.push(onEdge(side, 0, side.length, ceiling + 0.04, ceiling + 0.32, 0.16, -0.08, 0));
+    f.strips.push(onEdge(side, 0.15, side.length - 0.15, ceiling - 0.06, ceiling + 0.035, 0.1, -0.08, 0));
+    for (const at of [0.1, side.length / 2, side.length - 0.1]) {
+      if (!onRoof(...pointOn(side, at, -0.1))) continue;
+      f.fins.push(onEdge(side, at - 0.08, at + 0.08, top, ceiling + 0.04, 0.16, -0.1, 0));
+    }
+    const blades = Math.round((side.length - 5.2) / 0.75);
+    for (let i = 0; i <= blades; i++) {
+      const at = 2.6 + ((side.length - 5.2) * i) / blades;
+      f.fins.push(onEdge(side, at - 0.03, at + 0.03, ceiling + 0.08, ceiling + 0.28, 2.6, -1.3, 0));
     }
   }
 }
@@ -151,6 +218,8 @@ export function buildFacade(layout: TowerLayout, style: FacadeStyle): Facade {
     railGlass: [],
     railCaps: [],
     uplights: [],
+    strips: [],
+    fins: [],
     planters: [],
   };
 
@@ -158,20 +227,13 @@ export function buildFacade(layout: TowerLayout, style: FacadeStyle): Facade {
   const ground = layout.plates[layout.plateOfFloor[0]];
   for (const e of ground.edges) {
     if (e.home < 0) f.walls.push(onEdge(e, 0, e.length, 0, PODIUM_HEIGHT - SLAB, WALL, -WALL / 2, 0));
-    else addGlazing(f, e, 0, e.length, 0.1, PODIUM_HEIGHT - SLAB, 0, 0);
+    else addGlazing(f, e, 0, e.length, 0.1, PODIUM_HEIGHT - SLAB, 0, 0, true);
   }
 
   layout.plateOfFloor.forEach((index, i) => {
     addFloor(f, layout.plates[index], style, floorLevel(layout, i + 1), layout.floorHeight, i + 1);
   });
 
-  // Roof: a closing slab with a parapet, a plant room over the lifts, and a slim crown frame.
-  const roof = layout.plates[layout.plateOfFloor[layout.floors - 1]];
-  const top = layout.height;
-  for (const h of roof.homes) f.slabs.push(rectPart(h.rect, top - SLAB / 2, SLAB, 0, 0.3));
-  f.slabs.push(rectPart(roof.core, top - SLAB / 2, SLAB, 0));
-  f.walls.push(rectPart(roof.core, top + 2.4, 4.8, 0));
-  f.slabs.push(rectPart(roof.core, top + 4.95, 0.3, 0, 0.5));
-  for (const e of roof.edges) if (e.home >= 0) addRail(f, e, top, 0, 0.1);
+  addCrown(f, layout);
   return f;
 }

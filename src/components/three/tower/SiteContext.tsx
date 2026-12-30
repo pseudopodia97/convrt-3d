@@ -158,9 +158,13 @@ function plan(hx: number, hz: number, layout: TowerLayout) {
         // Low enough inside the camera's orbit to keep the plaza in view, rising beyond it.
         const beyond = Math.max(0, Math.hypot(x, z) - layout.height * 1.7);
         const tallest = Math.min(layout.height * 0.6, beyond * 0.32);
-        const h = 5 + random() * 5 + (0.25 + random() ** 1.7 * 0.75) * tallest;
+        const h = 5 + random() ** 1.5 * 6 + (0.25 + random() ** 1.7 * 0.75) * tallest;
         buildings.push(part(x, h / 2, z, w, h, d));
         // A set-back top on the taller ones breaks up the box shapes.
+        if (h > 9 && beyond > 0 && h <= 30 && random() > 0.4) {
+          const [shiftX, shiftZ] = [(random() - 0.5) * w * 0.3, (random() - 0.5) * d * 0.3];
+          buildings.push(part(x + shiftX, h + 1.6, z + shiftZ, w * 0.55, 3.2, d * 0.6));
+        }
         if (h > 30) buildings.push(part(x, h + 2.5, z, w * 0.6, 5, d * 0.6));
       }
     }
@@ -239,6 +243,11 @@ export function SiteContext({ layout, plotWidth, plotDepth }: {
       pondShape.dispose();
     };
   }, [plaza, pondShape]);
+
+  useEffect(() => {
+    const { x0, x1, z0, z1 } = layout.bounds;
+    towerUniforms.towerSize.value.set(layout.height, (x1 - x0 + z1 - z0) / 4);
+  }, [layout]);
 
   useFrame(({ scene, camera }, delta) => {
     const { color, depth } = HAZE[useViewerStore.getState().lightingPreset];

@@ -18,7 +18,7 @@ import type { Part } from "@/lib/geometry/facade";
 const unitBox = new BoxGeometry(1, 1, 1);
 
 interface InstancesProps {
-  parts: (Part & { home?: number; along?: number })[];
+  parts: (Part & { home?: number; along?: number; lit?: boolean })[];
   material: Material;
   /** Unit-sized shape, scaled by each part. A box unless given. */
   shape?: BufferGeometry;
@@ -37,7 +37,7 @@ export function Instances({ parts, material, shape = unitBox, castShadow, receiv
     const g = shape.clone();
     g.setAttribute("floorIndex", new InstancedBufferAttribute(Float32Array.from(parts, (p) => p.floor), 1));
     const info = new Float32Array(parts.length * 4);
-    parts.forEach((p, i) => info.set([p.home ?? 0, p.along ?? 0, 0, 0], i * 4));
+    parts.forEach((p, i) => info.set([p.home ?? 0, p.along ?? 0, p.lit ? 1 : 0, 0], i * 4));
     g.setAttribute("paneInfo", new InstancedBufferAttribute(info, 4));
     return g;
   }, [parts, shape]);

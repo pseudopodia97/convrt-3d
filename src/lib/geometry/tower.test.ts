@@ -111,6 +111,7 @@ describe("facade", () => {
   test.each([1, 28, 120])("%i floors stay within a sensible number of parts", (floors) => {
     const f = buildFacade(buildTowerLayout(project(floors, SIDES)), "GLASS");
     const parts = Object.values(f).flat().length;
-    expect(parts / floors).toBeLessThan(600);
+    // The lobby and crown cost the same at any height.
+    expect(parts).toBeLessThan(500 + 600 * floors);
   });
 });
