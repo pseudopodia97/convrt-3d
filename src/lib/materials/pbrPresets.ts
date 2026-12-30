@@ -4,6 +4,7 @@ import { useTexture } from "@react-three/drei";
 import {
   CanvasTexture,
   Color,
+  DoubleSide,
   MeshPhysicalMaterial,
   MeshStandardMaterial,
   RepeatWrapping,
@@ -16,8 +17,8 @@ import {
  * Lit surfaces must stay at or below 1.0 in HDR and glowing ones start at GLOW_MIN, with the
  * bloom threshold in between. That gap is what keeps sunlit walls from blooming.
  */
-export const BLOOM_THRESHOLD = 2;
-export const GLOW_MIN = 4;
+export const BLOOM_THRESHOLD = 1.15;
+export const GLOW_MIN = 3;
 
 const DIR = "/assets/textures";
 
@@ -27,7 +28,8 @@ interface TexturedPreset {
   maps: ("diff" | "nor" | "arm")[];
   /** Meters covered by one texture repeat; geometry UVs are in meters. */
   size: number;
-  color: string;
+  /** Hex, or linear RGB multipliers when a photo needs lifting to a target average colour. */
+  color: string | [number, number, number];
   roughness: number;
   normal?: number;
   env?: number;
@@ -35,11 +37,13 @@ interface TexturedPreset {
 
 const TEXTURED = {
   marble: { id: "carrara_marble", maps: ["diff"], size: 4.8, color: "#f4f1ec", roughness: 0.16 },
-  oak: { id: "laminate_floor_02", maps: ["diff", "nor", "arm"], size: 2, color: "#ffe9cf", roughness: 0.9, normal: 0.5 },
-  stone: { id: "honed_limestone", maps: ["diff"], size: 4.8, color: "#ffffff", roughness: 0.7, env: 0.8 },
+  oak: { id: "laminate_floor_02", maps: ["diff", "nor", "arm"], size: 2, color: [1.75, 1.59, 1.43], roughness: 0.9, normal: 0.4 },
+  oakPanel: { id: "oak_veneer_01", maps: ["diff", "nor", "arm"], size: 1.2, color: [1.61, 1.65, 1.86], roughness: 0.95, normal: 0.2 },
+  stone: { id: "honed_limestone", maps: ["diff"], size: 4.8, color: "#ffffff", roughness: 0.42 },
   deck: { id: "wood_floor_deck", maps: ["diff", "nor", "arm"], size: 2, color: "#d9b48c", roughness: 1, normal: 0.8, env: 0.7 },
-  plaster: { id: "painted_plaster_wall", maps: ["nor", "arm"], size: 2.5, color: "#e4dfd6", roughness: 1, normal: 0.25, env: 0.7 },
-  linen: { id: "rough_linen", maps: ["nor", "arm"], size: 0.5, color: "#cdc3b2", roughness: 1, normal: 1, env: 0.7 },
+  plaster: { id: "painted_plaster_wall", maps: ["nor", "arm"], size: 2.5, color: "#f4f1ec", roughness: 1, normal: 0.12 },
+  linen: { id: "rough_linen", maps: ["nor", "arm"], size: 0.5, color: "#ddd5c7", roughness: 1, normal: 1 },
+  slate: { id: "rough_linen", maps: ["nor", "arm"], size: 0.5, color: "#4a667a", roughness: 1, normal: 1 },
 } as const satisfies Record<string, TexturedPreset>;
 
 type TexturedName = keyof typeof TEXTURED;
@@ -69,6 +73,22 @@ function tileTexture() {
   return repeat(new CanvasTexture(canvas), 0.6, true);
 }
 
+/** Shifts the texture for each instance, so repeated slats don't share identical grain. */
+function varyByInstance(material: MeshStandardMaterial) {
+  material.onBeforeCompile = (shader) => {
+    shader.vertexShader = shader.vertexShader.replace(
+      "#include <uv_vertex>",
+      `#include <uv_vertex>
+      #ifdef USE_INSTANCING
+        vec2 grain = vec2(0.137, 0.381) * float(gl_InstanceID);
+        vMapUv += grain;
+        vNormalMapUv += grain;
+        vRoughnessMapUv += grain;
+      #endif`,
+    );
+  };
+}
+
 function buildMaterials(t: Record<string, Texture>) {
   const textured = Object.fromEntries(
     PRESETS.map(([name, p]) => {
@@ -80,7 +100,7 @@ function buildMaterials(t: Record<string, Texture>) {
         name,
         new MeshStandardMaterial({
           name,
-          color: p.color,
+          color: typeof p.color === "string" ? p.color : new Color(...p.color),
           map: map("diff"),
           normalMap: map("nor"),
           normalScale: new Vector2(1, 1).multiplyScalar(p.normal ?? 1),
@@ -91,6 +111,7 @@ function buildMaterials(t: Record<string, Texture>) {
       ];
     }),
   ) as Record<TexturedName, MeshStandardMaterial>;
+  varyByInstance(textured.oakPanel);
 
   return {
     ...textured,
@@ -119,6 +140,27 @@ function buildMaterials(t: Record<string, Texture>) {
       ior: 1.5,
       color: "#f2f5f4",
     }),
+    trim: new MeshStandardMaterial({ name: "trim", color: "#f7f5f1", roughness: 0.45 }),
+    slatBacking: new MeshStandardMaterial({ name: "slatBacking", color: "#2a211a", roughness: 0.9 }),
+    bronze: new MeshStandardMaterial({
+      name: "bronze",
+      color: "#4a3a2e",
+      metalness: 0.85,
+      roughness: 0.42,
+    }),
+    /** Window glass. It blends instead of transmitting, so many windows stay cheap. */
+    windowGlass: new MeshPhysicalMaterial({
+      name: "windowGlass",
+      color: "#dfeaec",
+      roughness: 0.03,
+      ior: 1.5,
+      clearcoat: 1,
+      clearcoatRoughness: 0.02,
+      transparent: true,
+      opacity: 0.12,
+      depthWrite: false,
+      side: DoubleSide,
+    }),
     /** Cheap reflective glazing for repeated windows. */
     glazing: new MeshStandardMaterial({
       name: "glazing",
@@ -134,6 +176,13 @@ function buildMaterials(t: Record<string, Texture>) {
       color: "#000000",
       emissive: new Color("#ffb46b"),
       emissiveIntensity: GLOW_MIN * 1.75,
+    }),
+    opalGlow: new MeshStandardMaterial({
+      name: "opalGlow",
+      color: "#fff6ea",
+      emissive: new Color("#ffdcb0"),
+      emissiveIntensity: GLOW_MIN,
+      roughness: 0.3,
     }),
   };
 }

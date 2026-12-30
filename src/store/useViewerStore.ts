@@ -41,7 +41,7 @@ export const useViewerStore = create<ViewerState>()((set) => ({
   lightingPreset: "GOLDEN_HOUR",
   sunHour: PRESET_HOURS.GOLDEN_HOUR,
   site: { lat: 19.076, northAngleDeg: 0 },
-  finishPreset: "MARBLE",
+  finishPreset: "STONE",
   showFurniture: true,
   showDimensions: false,
   isTransitioning: false,

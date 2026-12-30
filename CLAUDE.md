@@ -27,12 +27,27 @@ Plan geometry is in meters. Plan `[x, y]` maps to world `[x, 0, y]`; Y is up. `O
 
 - Never call `setState` inside `useFrame`. Use refs or `useViewerStore.getState()`.
 - `<Canvas>` lives in a `"use client"` module loaded with `next/dynamic` and `ssr: false`.
-- Never render above 2x pixel ratio. `AdaptiveResolution` starts at 1.75 and steps down until the scene holds 60 fps. Use `InstancedMesh` for anything repeated. Share geometries and materials.
+- Never render above 2x pixel ratio. `AdaptiveResolution` starts at 1.75 and moves up or down to hold 60 fps. Use `InstancedMesh` for anything repeated. Share geometries and materials.
 - Tone mapping happens only in `PostFX.tsx`, never on the renderer.
-- Bloom: lit surfaces stay at or below 1.0 in HDR; glowing materials start at 4. That gap keeps walls from blooming.
+- Bloom starts at 1.15. Keep lit surfaces at or below about 1.0 in HDR and glowing materials at 3 or above, so only light fittings get a halo.
+- `RectAreaLight` is expensive (about 1.5 ms each on an M4). Use one window portal and one ceiling panel per visible room at most.
 - Transmission glass is for close-ups only; each use re-renders the scene.
 - Use local HDRIs, never drei's `preset=`, which loads from a third-party CDN.
 - `customExteriorGlbUrl` and `customInteriorGlbUrl` replace the procedural mesh when set.
+
+## Visual direction
+
+Bright, airy, high-key luxury interiors. Never dark or moody.
+
+- **Tone:** AgX at exposure 1.1 plus a light grade, all in `PostFX.tsx`. `DollhouseBackdrop` colours are solved for that exact chain, so solve them again if it changes.
+- **Palette:** alabaster walls `#f4f1ec`, light oak `#c89f76`, honed limestone floors `#ebe7e0`, slate-blue accents `#4a667a`, dark bronze frames, brass fittings. Use `pbrPresets.ts`; don't add one-off colours.
+- **Built, reuse these:** `millwork/` (`TrayCeiling`, `SlatWall`, `FramedWindow`), `decor/` (`PendantCluster`, `FramedArt`), `WindowPortal`, `CeilingPanel`, `DollhouseBackdrop`.
+
+Still to build, by milestone:
+
+- **M2 tower:** warm recessed uplights along balcony edges, dark bronze balcony frames, warm interior glow behind glazing.
+- **M3 dollhouse:** `TrayCeiling`, baseboards and framed windows generated from the floor plan; an accent-wall field in the schema, with oak slats behind the primary bed and the living art wall; pendant cluster over dining, linear pendant over the island, wall-to-wall upholstered headboard with a linear backlight, glowing bedside lamps, art with picture lights, rugs and plants in the seed.
+- **M4 walkthrough HUD:** bottom-left "Floor • Unit" eyebrow, large serif room title, "Look around in 360°" and "Back to Floor Plan" pills; top-right champagne "Book a site visit"; right-side vertical room thumbnails.
 
 ## Version pins
 

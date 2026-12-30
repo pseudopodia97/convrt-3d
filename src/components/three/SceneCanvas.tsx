@@ -1,13 +1,17 @@
 "use client";
 
 import { Canvas } from "@react-three/fiber";
-import { useCallback, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import type { CameraPose } from "@/lib/geometry/cameraPath";
 import type { ViewMode } from "@/store/useViewerStore";
 import { AdaptiveResolution, START_DPR } from "./AdaptiveResolution";
 import { CameraRig } from "./CameraRig";
+import { DollhouseBackdrop } from "./DollhouseBackdrop";
 import { PostFX } from "./PostFX";
 import { SceneEnvironment } from "./SceneEnvironment";
+
+/** DollhouseBackdrop's colours are solved for this value. */
+const EXPOSURE = 1.1;
 
 interface SceneCanvasProps {
   children: ReactNode;
@@ -25,7 +29,6 @@ export default function SceneCanvas({
   shadowRadius,
 }: SceneCanvasProps) {
   const [maxDpr, setMaxDpr] = useState(START_DPR);
-  const lower = useCallback((step: number) => setMaxDpr((dpr) => Math.max(1, dpr - step)), []);
 
   return (
     <Canvas
@@ -37,11 +40,13 @@ export default function SceneCanvas({
       onCreated={({ gl }) => {
         // Glass re-renders the scene behind it; half resolution isn't noticeable through glass.
         gl.transmissionResolutionScale = 0.5;
+        gl.toneMappingExposure = EXPOSURE;
       }}
       fallback={<WebGLUnavailable />}
     >
-      <AdaptiveResolution onLower={lower} />
+      <AdaptiveResolution onChange={setMaxDpr} />
       <SceneEnvironment shadowRadius={shadowRadius} />
+      <DollhouseBackdrop />
       <CameraRig initialPose={initialPose} initialMode={initialMode} />
       {children}
       <PostFX aoRadius={aoRadius} />

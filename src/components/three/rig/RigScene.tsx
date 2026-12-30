@@ -1,31 +1,24 @@
 "use client";
 
+import { useFrame } from "@react-three/fiber";
 import { ContactShadows, RoundedBox, useGLTF } from "@react-three/drei";
-import { Suspense, useMemo } from "react";
-import { DataTexture, LinearFilter, Mesh, type Material } from "three";
-import { RectAreaLightUniformsLib } from "three/examples/jsm/lights/RectAreaLightUniformsLib.js";
-import { metricBox, metricFloor } from "@/lib/geometry/metricGeometry";
+import { Suspense, useMemo, useRef } from "react";
+import { DataTexture, LinearFilter, Mesh } from "three";
 import { usePbrMaterials } from "@/lib/materials/pbrPresets";
+import { useViewerStore } from "@/store/useViewerStore";
 import type { Vec3 } from "@/types/project";
+import { FramedArt } from "../decor/FramedArt";
+import { PendantCluster } from "../decor/PendantCluster";
+import { FramedWindow } from "../millwork/FramedWindow";
+import { Box, Floor } from "../millwork/primitives";
+import { SlatWall } from "../millwork/SlatWall";
+import { TrayCeiling } from "../millwork/TrayCeiling";
 import SceneCanvas from "../SceneCanvas";
+import { CeilingPanel, WindowPortal } from "../WindowPortal";
 import { RIG_OVERVIEW } from "./rigPoses";
-
-RectAreaLightUniformsLib.init();
 
 const WALL_H = 2.7;
 const CAP_H = 0.03;
-
-function Box({ size, at, material }: { size: Vec3; at: Vec3; material: Material }) {
-  const [w, h, d] = size;
-  const geometry = useMemo(() => metricBox(w, h, d), [w, h, d]);
-  return <mesh geometry={geometry} material={material} position={at} castShadow receiveShadow />;
-}
-
-function Floor({ size, at, material }: { size: [number, number]; at: Vec3; material: Material }) {
-  const [w, d] = size;
-  const geometry = useMemo(() => metricFloor(w, d), [w, d]);
-  return <mesh geometry={geometry} material={material} position={at} receiveShadow />;
-}
 
 /** A wall section standing on the floor, with the dark cap used for cutaway tops. */
 function WallBox({ size: [w, d], at: [x, z], from = 0, to = WALL_H }: {
@@ -38,6 +31,9 @@ function WallBox({ size: [w, d], at: [x, z], from = 0, to = WALL_H }: {
   return (
     <>
       <Box size={[w, to - from, d]} at={[x, (from + to) / 2, z]} material={m.plaster} />
+      {from === 0 && (
+        <Box size={[w + 0.024, 0.1, d + 0.024]} at={[x, 0.05, z]} material={m.trim} />
+      )}
       {to === WALL_H && (
         <Box size={[w + 0.01, CAP_H, d + 0.01]} at={[x, to + CAP_H / 2, z]} material={m.wallCap} />
       )}
@@ -87,6 +83,19 @@ function Sofa({ at }: { at: Vec3 }) {
           receiveShadow
         />
       ))}
+      {[-0.86, 0.86].map((x) => (
+        <RoundedBox
+          key={x}
+          args={[0.44, 0.44, 0.14]}
+          radius={0.06}
+          smoothness={5}
+          position={[x, 0.71, -0.03]}
+          rotation={[-0.3, x < 0 ? 0.25 : -0.25, 0]}
+          material={m.slate}
+          castShadow
+          receiveShadow
+        />
+      ))}
       <Box size={[2.3, 0.08, 0.76]} at={[0, 0.04, 0]} material={m.wallCap} />
     </group>
   );
@@ -108,23 +117,28 @@ function FadingGround() {
     texture.needsUpdate = true;
     return texture;
   }, []);
+  // The dollhouse floats on its blue backdrop, so the ground shows only in the other views.
+  const ground = useRef<Mesh>(null);
+  useFrame(() => {
+    if (ground.current) ground.current.visible = useViewerStore.getState().viewMode !== "DOLLHOUSE";
+  });
   return (
-    <mesh rotation-x={-Math.PI / 2} position-y={-0.11} receiveShadow>
+    <mesh ref={ground} rotation-x={-Math.PI / 2} position-y={-0.11} receiveShadow visible={false}>
       <planeGeometry args={[44, 44]} />
-      <meshStandardMaterial color="#77716a" roughness={0.9} alphaMap={alpha} transparent />
+      <meshStandardMaterial color="#a39c92" roughness={0.9} alphaMap={alpha} transparent />
     </mesh>
   );
 }
 
 function Room() {
   const m = usePbrMaterials();
-  const spheres = [m.marble, m.oak, m.stone, m.brass, m.frostedGlass, m.clearGlass];
+  const spheres = [m.marble, m.slate, m.oak, m.stone, m.brass, m.frostedGlass, m.clearGlass];
 
   return (
     <group>
       <FadingGround />
       <Box size={[10.4, 0.1, 6.4]} at={[0, -0.056, 0]} material={m.wallCap} />
-      <Floor size={[6.5, 6]} at={[-1.75, 0, 0]} material={m.marble} />
+      <Floor size={[6.5, 6]} at={[-1.75, 0, 0]} material={m.stone} />
       <Floor size={[3.5, 6]} at={[3.25, 0, 0]} material={m.oak} />
 
       {/* Back and right walls */}
@@ -135,18 +149,21 @@ function Room() {
       <WallBox size={[0.2, 1.2]} at={[-5.1, 2.4]} />
       <WallBox size={[0.2, 3.6]} at={[-5.1, 0]} to={0.4} />
       <WallBox size={[0.2, 3.6]} at={[-5.1, 0]} from={2.4} />
-      <Box size={[0.02, 2, 3.6]} at={[-5.1, 1.4, 0]} material={m.glazing} />
+      <FramedWindow width={3.6} height={2} at={[-5.1, 1.4, 0]} turn={Math.PI / 2} panes={3} />
       {/* Divider with a 1 m doorway centred on z = 1 */}
       <WallBox size={[0.12, 3.5]} at={[1.5, -1.25]} />
       <WallBox size={[0.12, 1.5]} at={[1.5, 2.25]} />
       <WallBox size={[0.12, 1]} at={[1.5, 1]} from={2.1} />
 
-      {/* Cove strip and the light it would throw */}
-      <Box size={[5.6, 0.03, 0.03]} at={[-1.8, 2.45, -2.96]} material={m.ledWarm} />
-      <rectAreaLight args={["#ffb46b", 5, 5.6, 0.12]} position={[-1.8, 2.4, -2.7]} rotation-x={-0.5} />
-      {/* Broad ceiling glow: a point light would show as a hot dot in the marble */}
-      <rectAreaLight args={["#ffcfa0", 2.4, 3, 2]} position={[-1.9, 2.65, 0]} rotation-x={-Math.PI / 2} />
-      <pointLight position={[3.3, 2.2, -0.5]} color="#ffcfa0" intensity={4} distance={8} />
+      <TrayCeiling size={[6.44, 6]} at={[-1.78, 0]} />
+      <TrayCeiling size={[3.44, 6]} at={[3.28, 0]} />
+      <WindowPortal size={[3.5, 1.9]} at={[-4.95, 1.4, 0]} turn={-Math.PI / 2} />
+      <CeilingPanel size={[4, 3]} at={[-1.8, 2.66, 0]} intensity={1.6} />
+
+      <SlatWall width={3.6} height={2.69} at={[-1.9, 0, -3]} />
+      <FramedArt width={1.3} height={0.85} at={[-1.9, 1.72, -2.95]} />
+      <PendantCluster at={[-1.9, 2.7, -0.8]} />
+      <PendantCluster at={[3.1, 2.7, 0.4]} />
 
       <Floor size={[3.6, 2.6]} at={[-1.9, 0.012, -0.9]} material={m.linen} />
       <Sofa at={[-1.9, 0, -2.3]} />
@@ -160,7 +177,7 @@ function Room() {
         <mesh
           key={material.name}
           material={material}
-          position={[4.6, 1.05, -2.3 + i * 0.68]}
+          position={[4.6, 1.05, -2.42 + i * 0.61]}
           castShadow
           receiveShadow
         >

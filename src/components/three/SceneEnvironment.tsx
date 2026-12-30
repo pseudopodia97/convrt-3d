@@ -5,12 +5,16 @@ import { easing } from "maath";
 import { Suspense, useEffect, useMemo, useRef } from "react";
 import {
   Color,
+  DataTexture,
   DataUtils,
   EquirectangularReflectionMapping,
+  HalfFloatType,
+  LinearFilter,
   MathUtils,
   Object3D,
-  type DataTexture,
+  RGBAFormat,
   type DirectionalLight,
+  type HemisphereLight,
 } from "three";
 import { HDRLoader } from "three/examples/jsm/loaders/HDRLoader.js";
 import { sunPosition, type LightingPreset } from "@/lib/geometry/sunPosition";
@@ -25,15 +29,21 @@ interface HdriPreset {
   intensity: number;
   background: number;
   blur: number;
+  /** Tint applied to light and reflections only; the visible sky keeps its own colours. */
+  balance: [number, number, number];
+  /** Warm fill standing in for light bounced around the room. */
+  fill: number;
 }
 
 const HDRIS: Record<LightingPreset, HdriPreset> = {
-  DAY: { url: "/assets/hdri/kloofendal_48d_partly_cloudy_puresky.hdr", sunU: 0.5947, clamp: 3, intensity: 0.85, background: 0.6, blur: 0.04 },
-  GOLDEN_HOUR: { url: "/assets/hdri/qwantani_sunset_puresky.hdr", sunU: 0.5996, clamp: 4, intensity: 0.42, background: 0.3, blur: 0.04 },
-  NIGHT: { url: "/assets/hdri/qwantani_night_puresky.hdr", sunU: 0.7827, clamp: 4, intensity: 0.16, background: 0.09, blur: 0.02 },
+  DAY: { url: "/assets/hdri/kloofendal_48d_partly_cloudy_puresky.hdr", sunU: 0.5947, clamp: 3, intensity: 0.8, background: 0.75, blur: 0.04, balance: [1.05, 1, 0.93], fill: 0.9 },
+  GOLDEN_HOUR: { url: "/assets/hdri/qwantani_sunset_puresky.hdr", sunU: 0.5996, clamp: 4, intensity: 0.55, background: 0.45, blur: 0.04, balance: [1.1, 1, 0.88], fill: 0.7 },
+  NIGHT: { url: "/assets/hdri/qwantani_night_puresky.hdr", sunU: 0.7827, clamp: 4, intensity: 0.22, background: 0.09, blur: 0.02, balance: [1.08, 1, 0.92], fill: 0.5 },
 };
 
 const SHADOW_REFRESH_FRAMES = 20;
+const LOW_SUN_INTENSITY = 0.95;
+const HIGH_SUN_INTENSITY = 1.2;
 const LOW_SUN = new Color("#ff9a4d");
 const HIGH_SUN = new Color("#fff3e2");
 
@@ -48,8 +58,42 @@ function clampHighlights(texture: DataTexture, max: number) {
   texture.userData.clamped = true;
 }
 
+/** How much of the sky's own colour reaches surfaces. Interiors photograph as nearly neutral. */
+const LIGHT_SATURATION = 0.35;
+
+/** Half-size, white-balanced copy for lighting, so a blue sky doesn't turn cream walls grey. */
+function lightingCopy(source: DataTexture, balance: HdriPreset["balance"]) {
+  const { width, height } = source.image as { width: number; height: number };
+  const from = source.image.data as unknown as Uint16Array;
+  const w = width / 2;
+  const h = height / 2;
+  const to = new Uint16Array(w * h * 4);
+  const rgb = [0, 0, 0];
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const i = (y * 2 * width + x * 2) * 4;
+      for (let c = 0; c < 3; c++) {
+        rgb[c] = (DataUtils.fromHalfFloat(from[i + c]) + DataUtils.fromHalfFloat(from[i + width * 4 + 4 + c])) / 2;
+      }
+      const grey = 0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2];
+      const o = (y * w + x) * 4;
+      for (let c = 0; c < 3; c++) {
+        to[o + c] = DataUtils.toHalfFloat(MathUtils.lerp(grey, rgb[c], LIGHT_SATURATION) * balance[c]);
+      }
+      to[o + 3] = 15360; // 1.0 as a half float
+    }
+  }
+  const copy = new DataTexture(to, w, h, RGBAFormat, HalfFloatType, EquirectangularReflectionMapping);
+  copy.flipY = source.flipY;
+  copy.magFilter = copy.minFilter = LinearFilter;
+  copy.colorSpace = source.colorSpace;
+  copy.needsUpdate = true;
+  return copy;
+}
+
 interface LoadedHdri {
   texture: DataTexture;
+  light: DataTexture;
   preset: HdriPreset;
 }
 
@@ -58,7 +102,9 @@ function HdriSource({ preset, onReady }: { preset: LightingPreset; onReady: (h: 
   const texture = useLoader(HDRLoader, config.url);
   useEffect(() => {
     clampHighlights(texture, config.clamp);
-    onReady({ texture, preset: config });
+    // Kept on the texture, which the loader caches, so each sky is converted once.
+    texture.userData.light ??= lightingCopy(texture, config.balance);
+    onReady({ texture, light: texture.userData.light, preset: config });
   }, [texture, config, onReady]);
   return null;
 }
@@ -74,6 +120,7 @@ export function SceneEnvironment({ shadowRadius = 12 }: SceneEnvironmentProps) {
   const scene = useThree((s) => s.scene);
   const preset = useViewerStore((s) => s.lightingPreset);
   const sun = useRef<DirectionalLight>(null);
+  const fillLight = useRef<HemisphereLight>(null);
   const target = useMemo(() => new Object3D(), []);
   const wanted = useRef<LoadedHdri | null>(null);
   const shown = useRef<LoadedHdri | null>(null);
@@ -100,7 +147,9 @@ export function SceneEnvironment({ shadowRadius = 12 }: SceneEnvironmentProps) {
     if (sun.current) {
       const high = MathUtils.smoothstep(elevationDeg, 4, 35);
       sun.current.position.set(...direction).multiplyScalar(sunDistance);
-      sun.current.intensity = 2.2 * MathUtils.smoothstep(elevationDeg, -1, 10);
+      sun.current.intensity =
+        MathUtils.lerp(LOW_SUN_INTENSITY, HIGH_SUN_INTENSITY, high) *
+        MathUtils.smoothstep(elevationDeg, -1, 10);
       sun.current.color.lerpColors(LOW_SUN, HIGH_SUN, high);
       sun.current.visible = sun.current.intensity > 0.001;
 
@@ -118,13 +167,15 @@ export function SceneEnvironment({ shadowRadius = 12 }: SceneEnvironmentProps) {
     easing.damp(l, "fade", swapping ? 0 : 1, swapping ? 0.12 : 0.35, dt);
     if (swapping && wanted.current && l.fade < 0.06) {
       shown.current = wanted.current;
-      scene.environment = scene.background = shown.current.texture;
+      scene.background = shown.current.texture;
+      scene.environment = shown.current.light;
     }
 
     if (shown.current) {
-      const { intensity, background, blur, sunU } = shown.current.preset;
+      const { intensity, background, blur, fill, sunU } = shown.current.preset;
       scene.environmentIntensity = intensity * l.fade;
       scene.backgroundIntensity = background * l.fade;
+      if (fillLight.current) easing.damp(fillLight.current, "intensity", fill, 0.4, dt);
       scene.backgroundBlurriness = blur;
       // Turn the HDRI so its sun shares the directional light's bearing.
       const imageAngle = (sunU - 0.5) * Math.PI * 2;
@@ -140,6 +191,7 @@ export function SceneEnvironment({ shadowRadius = 12 }: SceneEnvironmentProps) {
       <Suspense fallback={null}>
         <HdriSource preset={preset} onReady={onReady} />
       </Suspense>
+      <hemisphereLight ref={fillLight} args={["#f8fafc", "#e2d9ce", 0]} />
       <primitive object={target} />
       <directionalLight
         ref={sun}

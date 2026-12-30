@@ -93,6 +93,8 @@ export function CameraRig({ initialPose, initialMode }: CameraRigProps) {
       gsap.killTweensOf(domElement);
       c.enabled = false;
       setTransitioning(true);
+      // Set at take-off, so the backdrop changes during the flight.
+      setViewMode(mode);
 
       if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
         gsap

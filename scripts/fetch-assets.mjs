@@ -13,6 +13,7 @@ const BUDGET_MB = 60;
 const HDRIS = { kloofendal_48d_partly_cloudy_puresky: "2k", qwantani_sunset_puresky: "2k", qwantani_night_puresky: "2k" };
 const TEXTURES = {
   laminate_floor_02: "2k",
+  oak_veneer_01: "1k",
   painted_plaster_wall: "1k",
   rough_linen: "1k",
   wood_floor_deck: "1k",

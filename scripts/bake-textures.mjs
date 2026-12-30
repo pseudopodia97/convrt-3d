@@ -85,8 +85,8 @@ function limestone(x, y) {
   const v = y / SIZE;
   const cloud = fbm(u, v, 8, 6, 101);
   const grain = fbm(u, v, 256, 3, 151);
-  const k = 0.5 + cloud * 0.55 + grain * 0.3 - joint(x, y, SLABS, 2) * 0.7;
-  return [mix(138, 186, k), mix(132, 178, k), mix(123, 166, k)];
+  const k = 0.5 + cloud * 0.6 + grain * 0.35 - joint(x, y, SLABS, 2) * 0.7;
+  return [mix(224, 245, k), mix(219, 242, k), mix(211, 236, k)];
 }
 
 async function bake(name, shade) {
