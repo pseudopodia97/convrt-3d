@@ -53,12 +53,12 @@ function floorPose(layout: TowerLayout, floor: number, from: Vec3): CameraPose {
   };
 }
 
-/** Flies the camera whenever the selected floor changes, whatever changed it. */
+/** Flies the camera whenever a floor is chosen, however it was chosen. */
 function FloorFlights({ layout, overview }: { layout: TowerLayout; overview: CameraPose }) {
   useEffect(
     () =>
       useViewerStore.subscribe((s, before) => {
-        if (s.selectedFloor === before.selectedFloor) return;
+        if (s.floorPicks === before.floorPicks) return;
         const camera = getCamera();
         if (!camera) return;
         const from = camera.position();
@@ -67,6 +67,7 @@ function FloorFlights({ layout, overview }: { layout: TowerLayout; overview: Cam
           to,
           mode: "TOWER",
           look: "target",
+          longest: 3,
           waypoints: orbitWaypoints(from, to.position, reachOf(layout) + 14),
         });
       }),
@@ -87,8 +88,8 @@ export default function TowerScene({ project, children }: {
   );
   const reach = reachOf(layout);
   const orbit = useMemo(
-    () => ({ min: reach + 16, max: Math.hypot(overview.position[0], overview.position[2]) * 1.35 }),
-    [reach, overview],
+    () => ({ min: reach + 16, max: Math.hypot(overview.position[0], overview.position[2]) * 1.35, height: layout.height }),
+    [reach, overview, layout.height],
   );
 
   const poseOfFloor = useCallback((floor: number, from: Vec3) => floorPose(layout, floor, from), [layout]);

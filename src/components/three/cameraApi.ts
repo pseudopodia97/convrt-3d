@@ -7,6 +7,8 @@ export interface FlightRequest {
   mode: ViewMode;
   waypoints?: Vec3[];
   look?: FlightLook;
+  /** Longest the flight may take, in seconds, unless the view would then turn too fast. */
+  longest?: number;
 }
 
 export interface CameraApi {

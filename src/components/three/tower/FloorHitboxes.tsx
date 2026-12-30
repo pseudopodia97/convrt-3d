@@ -11,10 +11,10 @@ import type { Vec3 } from "@/types/project";
 import { stepFloors, stepNight, type FloorTargets } from "./towerState";
 
 /** Pointer travel in pixels beyond which a press counts as a drag, not a click. */
-const DRAG = 6;
+const DRAG = 12;
 /** Longest gap in ms, and furthest apart in pixels, for two clicks or taps to be a double one. */
-const DOUBLE_MS = 500;
-const DOUBLE_PX = 14;
+const DOUBLE_MS = 700;
+const DOUBLE_PX = 24;
 
 /**
  * Invisible boxes, one per block on each floor, that turn pointer events into floors. They follow
@@ -122,7 +122,6 @@ export function FloorHitboxes({ layout, project }: { layout: TowerLayout; projec
       if (home) state.enterHome(home.unitId);
       return;
     }
-    if (state.isTransitioning) return;
     const { floor } = boxes[e.instanceId];
     first.current = { floor, at, x, y };
     leave();

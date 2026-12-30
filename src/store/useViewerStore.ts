@@ -14,6 +14,8 @@ interface ViewerState {
   viewMode: ViewMode;
   hoveredFloor: number | null;
   selectedFloor: number | null;
+  /** Goes up with every choice of floor, so choosing the same one again flies back to it. */
+  floorPicks: number;
   filters: UnitFilters;
   /** Keeps the compass and sun arc on screen. */
   showSunPath: boolean;
@@ -61,6 +63,7 @@ export const useViewerStore = create<ViewerState>()((set) => ({
   viewMode: "TOWER",
   hoveredFloor: null,
   selectedFloor: null,
+  floorPicks: 0,
   filters: NO_FILTERS,
   showSunPath: false,
   sunInUse: false,
@@ -87,7 +90,7 @@ export const useViewerStore = create<ViewerState>()((set) => ({
   setSite: (site) => set((s) => ({ site, lightingPreset: presetAt(s.sunHour, site.lat) })),
   setTransitioning: (isTransitioning) => set({ isTransitioning }),
   setHoveredFloor: (hoveredFloor) => set({ hoveredFloor }),
-  setSelectedFloor: (selectedFloor) => set({ selectedFloor }),
+  setSelectedFloor: (selectedFloor) => set((s) => ({ selectedFloor, floorPicks: s.floorPicks + 1 })),
   setFilters: (filters) => set((s) => ({ filters: { ...s.filters, ...filters } })),
   setShowSunPath: (showSunPath) => set({ showSunPath }),
   setSunInUse: (sunInUse) => set({ sunInUse }),

@@ -1,8 +1,10 @@
 "use client";
 
 import { ContactShadows, useGLTF } from "@react-three/drei";
-import { Component, Suspense, useEffect, useMemo, type ReactNode } from "react";
+import type { ThreeEvent } from "@react-three/fiber";
+import { Component, Suspense, useEffect, useMemo, useRef, type ReactNode } from "react";
 import { Mesh, type BufferGeometry, type Material } from "three";
+import { pointInPolygon } from "@/lib/geometry/polygon";
 import { fitOpenings, onWall, type HomePlace } from "@/lib/geometry/homePlacement";
 import { addFurniture, MODELS } from "@/lib/interior/furniture";
 import { Kit, type MaterialName } from "@/lib/interior/kit";
@@ -155,6 +157,24 @@ function Ready({ onReady }: { onReady: () => void }) {
   return null;
 }
 
+/** Invisible sheet at floor level: double-clicking a room closes in on it. */
+function RoomPicker({ plan, place }: { plan: FloorPlanTemplate; place: HomePlace }) {
+  const sheet = useRef<Mesh>(null);
+  const [cx, cy] = place.planCentre;
+  const pick = (e: ThreeEvent<MouseEvent>) => {
+    if (!sheet.current || useViewerStore.getState().isTransitioning) return;
+    const { x, y } = sheet.current.worldToLocal(e.point.clone());
+    // The sheet lies on its back, so its own Y runs against the plan's.
+    const room = plan.rooms.find((r) => pointInPolygon([cx + x, cy - y], r.polygon));
+    if (room) useViewerStore.getState().setActiveRoom(room.id);
+  };
+  return (
+    <mesh ref={sheet} position={[cx, 0, cy]} rotation-x={-Math.PI / 2} visible={false} onDoubleClick={pick}>
+      <planeGeometry args={[place.width + 8, place.depth + 8]} />
+    </mesh>
+  );
+}
+
 /** One furnished home in plan coordinates. Calls `onReady` once every texture and model is in. */
 export function Home({ plan, place, facade, onReady }: {
   plan: FloorPlanTemplate;
@@ -197,6 +217,7 @@ export function Home({ plan, place, facade, onReady }: {
         {open && sizes && <DimensionLines {...bounds} front={front} />}
         <Ready onReady={onReady} />
       </Suspense>
+      {open && <RoomPicker plan={plan} place={place} />}
       {open && <RoomHotspots plan={plan} />}
     </>
   );

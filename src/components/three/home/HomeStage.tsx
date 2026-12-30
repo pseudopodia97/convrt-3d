@@ -157,8 +157,8 @@ export function HomeStage({ project, layout, children, clearance, floorPose }: H
           tween.current?.kill();
           if (interior.open === 0) {
             setVisit(null);
-            // Left before the home was ready, with the camera held on its way to the floor.
-            if (!s.isTransitioning || s.selectedFloor === null) return;
+            // Left before the home was ready, with the camera stopped on its way to the floor.
+            if (s.selectedFloor === null) return;
             const from = api.position();
             const to = floorPose(s.selectedFloor, from);
             api.fly({ to, mode: "TOWER", look: "target", waypoints: orbitWaypoints(from, to.position, clearance) });

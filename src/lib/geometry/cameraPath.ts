@@ -163,7 +163,7 @@ export const MAX_TURN_RATE = 120;
  * Seconds a flight should take under `ease`: long enough to cover the distance at a gliding
  * pace, and longer still if the view would otherwise turn faster than MAX_TURN_RATE.
  */
-export function flightDuration(path: CameraPath, ease: (t: number) => number) {
+export function flightDuration(path: CameraPath, ease: (t: number) => number, longest = 5.5) {
   const steps = 300;
   const position = new Vector3();
   const previous = new Vector3();
@@ -177,7 +177,7 @@ export function flightDuration(path: CameraPath, ease: (t: number) => number) {
     previous.copy(direction);
   }
 
-  const byDistance = MathUtils.clamp(1.2 + path.length * 0.32, 1.4, 5.5);
+  const byDistance = MathUtils.clamp(1.2 + path.length * 0.32, 1.4, longest);
   return Math.min(8, Math.max(byDistance, peak / MAX_TURN_RATE));
 }
 

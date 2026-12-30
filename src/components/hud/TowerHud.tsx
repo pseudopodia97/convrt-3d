@@ -5,6 +5,7 @@ import { useViewerStore } from "@/store/useViewerStore";
 import { FloorPanel } from "./FloorPanel";
 import { LightingControls } from "./LightingControls";
 import { BookingDialog } from "./BookingDialog";
+import { MoveHint } from "./MoveHint";
 import { TopBar } from "./TopBar";
 import { TowerFilterBar } from "./TowerFilterBar";
 import { UnitInspector } from "./UnitInspector";
@@ -24,6 +25,9 @@ export function TowerHud({ project }: { project: TowerProject }) {
       <div className="flex min-h-0 flex-1 flex-col justify-end sm:justify-start">
         <FloorPanel project={project} />
         <UnitInspector project={project} />
+      </div>
+      <div className="flex">
+        <MoveHint />
       </div>
       {/* On phones and low screens the open panel takes this space. */}
       <div

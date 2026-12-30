@@ -1,10 +1,10 @@
 "use client";
 
-import { CameraControls } from "@react-three/drei";
+import { CameraControls, CameraControlsImpl } from "@react-three/drei";
 import { useFrame, useThree } from "@react-three/fiber";
 import gsap from "gsap";
 import { useEffect, useRef } from "react";
-import { Vector3, type PerspectiveCamera } from "three";
+import { Box3, Vector3, type PerspectiveCamera } from "three";
 import {
   buildCameraPath,
   flightDuration,
@@ -14,6 +14,11 @@ import {
 import { useViewerStore, type ViewMode } from "@/store/useViewerStore";
 import type { Vec3 } from "@/types/project";
 import { registerCamera, type FlightRequest } from "./cameraApi";
+import { interior } from "./interior";
+
+const { ACTION } = CameraControlsImpl;
+/** How far the view may be moved sideways off the tower's axis. */
+const TOWER_PAN = 10;
 
 /** In ROOM mode the orbit target sits just ahead of the eye, so dragging looks around in place. */
 const LOOK_DISTANCE = 0.05;
@@ -43,6 +48,8 @@ const NEAR: Record<ViewMode, number> = { TOWER: 1, DOLLHOUSE: 0.2, ROOM: 0.04 };
 export interface OrbitLimits {
   min: number;
   max: number;
+  /** Top of the tower, which limits how far up the view can be moved. */
+  height: number;
 }
 
 interface CameraRigProps {
@@ -72,6 +79,18 @@ export function CameraRig({ initialPose, initialMode, towerOrbit }: CameraRigPro
 
     const release = () => {
       Object.assign(c, { minDistance: 0, maxDistance: Infinity, minPolarAngle: 0, maxPolarAngle: Math.PI });
+      c.setBoundary(undefined);
+    };
+
+    /** Where the view's centre may be moved to. Always includes `target`, so settling never jumps. */
+    const panArea = (mode: ViewMode, target: Vector3) => {
+      if (mode === "DOLLHOUSE") {
+        const { centre, radius } = interior;
+        const reach = new Vector3(radius, 0, radius);
+        return new Box3(centre.clone().sub(reach), centre.clone().add(reach).setY(centre.y + 2)).expandByPoint(target);
+      }
+      const top = orbit.current?.height ?? 0;
+      return new Box3(new Vector3(-TOWER_PAN, 0, -TOWER_PAN), new Vector3(TOWER_PAN, top, TOWER_PAN)).expandByPoint(target);
     };
 
     const setNear = (near: number) => {
@@ -99,11 +118,19 @@ export function CameraRig({ initialPose, initialMode, towerOrbit }: CameraRigPro
         // Negative speeds make a drag pull the view, as in a panorama.
         azimuthRotateSpeed: mode === "ROOM" ? -0.35 : 0.8,
         polarRotateSpeed: mode === "ROOM" ? -0.35 : 0.8,
-        truckSpeed: 0,
+        truckSpeed: mode === "ROOM" ? 0 : 2,
+        // Scrolling closes in on whatever is under the pointer.
+        dollyToCursor: mode !== "ROOM",
         smoothTime: 0.35,
         draggingSmoothTime: 0.16,
         enabled: true,
       });
+      // Moving the view climbs the tower, but slides across the floor of a home.
+      const home = mode === "DOLLHOUSE";
+      c.mouseButtons.right = home ? ACTION.SCREEN_PAN : ACTION.TRUCK;
+      // The library supports this action for two fingers, but its types leave it out.
+      c.touches.two = (home ? ACTION.TOUCH_DOLLY_SCREEN_PAN : ACTION.TOUCH_DOLLY_TRUCK) as typeof c.touches.two;
+      if (mode !== "ROOM") c.setBoundary(panArea(mode, look));
       setViewMode(mode);
       setTransitioning(false);
     };
@@ -127,7 +154,7 @@ export function CameraRig({ initialPose, initialMode, towerOrbit }: CameraRigPro
       flight.current = null;
     };
 
-    const fly = ({ to, mode, waypoints = [], look }: FlightRequest) => {
+    const fly = ({ to, mode, waypoints = [], look, longest }: FlightRequest) => {
       const from = currentPose();
       const interrupted = flight.current !== null && !flight.current.held;
       drop();
@@ -159,7 +186,7 @@ export function CameraRig({ initialPose, initialMode, towerOrbit }: CameraRigPro
         progress,
         tween: gsap.to(progress, {
           t: 1,
-          duration: flightDuration(path, ease),
+          duration: flightDuration(path, ease, longest),
           ease,
         }),
       };
@@ -172,12 +199,31 @@ export function CameraRig({ initialPose, initialMode, towerOrbit }: CameraRigPro
       f.held = gsap.to(f.tween, { timeScale: 0, duration: HOLD, ease: "none", onComplete: onStill });
     };
 
+    // Pressing or scrolling during a flight round the tower hands the camera straight back.
+    const takeOver = () => {
+      const f = flight.current;
+      if (!f || f.held || f.mode !== "TOWER" || interior.open > 0) return;
+      const pose = currentPose();
+      drop();
+      settle(pose, "TOWER");
+    };
+    const down = (e: PointerEvent) => {
+      takeOver();
+      // Shift-drag moves the view, for trackpads where a right-drag is awkward.
+      c.mouseButtons.left = e.shiftKey ? c.mouseButtons.right : ACTION.ROTATE;
+    };
+    const listeners = new AbortController();
+    const options = { capture: true, passive: true, signal: listeners.signal };
+    domElement.addEventListener("pointerdown", down, options);
+    domElement.addEventListener("wheel", takeOver, options);
+
     settle(start.current.pose, start.current.mode);
     const unregister = registerCamera({ fly, hold, position: () => currentPose().position });
 
     settleRef.current = settle;
     return () => {
       unregister();
+      listeners.abort();
       drop();
       fade?.kill();
       setTransitioning(false);
