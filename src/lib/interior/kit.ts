@@ -18,7 +18,7 @@ import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeom
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { metricBox } from "@/lib/geometry/metricGeometry";
 import { pillowGeometry } from "@/lib/geometry/pillowGeometry";
-import { drapedCloth, leafGeometry, softBox, type Drape } from "@/lib/geometry/softGeometry";
+import { drapedCloth, leafGeometry, onlyOnce, softBox, type Drape } from "@/lib/geometry/softGeometry";
 import type { PbrMaterials } from "@/lib/materials/pbrPresets";
 import { SLAB } from "@/lib/materials/proceduralTextures";
 import type { Vec3 } from "@/types/project";
@@ -32,6 +32,8 @@ interface Placing {
   /** Euler angles in radians. */
   rot?: Vec3;
 }
+
+const pillow = onlyOnce("pillow", pillowGeometry);
 
 /** UVs in meters, taken from whichever way each corner mostly faces. */
 function metricUv(geometry: BufferGeometry) {
@@ -164,7 +166,7 @@ export class Kit {
   }
 
   pillow(material: MaterialName, [w, h, t]: Vec3, at: Vec3, rot: Vec3, seed = 0) {
-    return this.add(material, pillowGeometry(w, h, t, seed, 18), at, { rot });
+    return this.add(material, pillow(w, h, t, seed, 18), at, { rot });
   }
 
   /** Flat card facing +Z whose picture fills it once. */

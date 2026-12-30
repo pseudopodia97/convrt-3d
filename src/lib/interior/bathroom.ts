@@ -44,13 +44,13 @@ export function vanity(kit: Kit, { back }: Space) {
   kit.tube("brass", [[-0.55, 0.7, 0.24], [-0.55, 0.7, 0.285], [-0.2, 0.7, 0.285], [-0.2, 0.7, 0.24]], 0.007);
   towel(kit, "bedding", [-0.375, 0.7, 0.285], 0.27, 0.36);
   // Bath mat
-  kit.soft("bedding", [0.8, 0.02, 0.5], [0, 0.011, 0.58], { radius: 0.01, crown: 0.002 });
+  kit.soft("linen", [0.8, 0.02, 0.5], [0, 0.011, 0.58], { radius: 0.01, crown: 0.002 });
 }
 
 export function toilet(kit: Kit, { back }: Space) {
   const wall = -Math.min(back, 0.42);
-  kit.box("lacquer", [0.62, 1.1, -0.24 - wall], [0, 0.55, (wall - 0.24) / 2]);
-  kit.box("worktop", [0.66, 0.025, -0.225 - wall], [0, 1.112, (wall - 0.225) / 2], { radius: 0.004 });
+  kit.box("lacquer", [0.58, 1.1, -0.24 - wall], [0, 0.55, (wall - 0.24) / 2]);
+  kit.box("worktop", [0.6, 0.025, -0.225 - wall], [0, 1.112, (wall - 0.225) / 2], { radius: 0.004 });
   // Dual flush plate
   kit.box("brass", [0.24, 0.15, 0.008], [0, 0.95, -0.236], { radius: 0.003 });
   for (const [x, w] of [[-0.05, 0.12], [0.065, 0.08]]) kit.box("brass", [w, 0.12, 0.006], [x, 0.95, -0.231], { radius: 0.002 });

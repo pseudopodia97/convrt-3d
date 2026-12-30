@@ -251,7 +251,7 @@ function bed(kit: Kit, width: number, headboard: number, { left, right }: Space)
   kit.box("bronze", [wide - 0.06, 1.08, 0.03], [mid, 0.6, back + 0.02]);
   for (let i = 0; i < count; i++) {
     const w = wide / count;
-    kit.soft("boucle", [w - 0.004, 1.02, 0.09], [from + (i + 0.5) * w, 0.65, back + 0.08], { radius: 0.035, crown: 0.012, seed: i });
+    kit.soft("boucle", [w - 0.004, 1.02, 0.09], [from + (i + 0.5) * w, 0.65, back + 0.08], { radius: 0.035, crown: 0.012, seed: i % 2 });
   }
   kit.box("ledWarm", [wide - 0.12, 0.014, 0.016], [mid, 1.15, back + 0.022]);
   kit.card("warmWash", wide + 0.2, 0.9, [mid, 1.6, back + 0.045]);

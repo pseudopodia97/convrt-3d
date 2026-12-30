@@ -20,7 +20,7 @@ export interface Face {
   to: number;
 }
 
-const STEP = 0.01;
+const STEP = 0.02;
 
 /** Every stretch of a wall that a room can see, ending where other walls meet it. */
 export function facesOf(plan: FloorPlanTemplate, wall: Wall): Face[] {
@@ -77,7 +77,7 @@ function addTiles(kit: Kit, plan: FloorPlanTemplate, face: Face, holes: Opening[
   const z = outward(face, TILE_DEPTH / 2);
   const { height } = face.wall;
   // Runs a little way into the walls at each end, so corners close.
-  const ends: Span = [face.from - 0.02, face.to + 0.02];
+  const ends: Span = [face.from - 0.03, face.to + 0.03];
   for (const span of without(ends, holes.map((o) => [o.offset, o.offset + o.width]))) kit.sheet(material, span, [0, height], z, TILE_DEPTH);
   for (const o of holes) {
     const span: Span = [Math.max(ends[0], o.offset), Math.min(ends[1], o.offset + o.width)];

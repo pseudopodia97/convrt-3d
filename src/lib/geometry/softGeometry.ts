@@ -6,11 +6,24 @@ import type { Vec3 } from "@/types/project";
 const ripple = (x: number, y: number, seed: number) =>
   Math.sin(x * 5.3 + y * 2.1 + seed) * 0.5 + Math.sin(y * 7.7 - x * 3.1 + seed * 2.3) * 0.3 + Math.sin(x * 13 + y * 11 + seed) * 0.2;
 
+const made = new Map<string, BufferGeometry>();
+
+/** Shapes nothing twice: a home repeats its cushions, and visitors open one home after another. */
+export function onlyOnce<A extends unknown[]>(name: string, shape: (...args: A) => BufferGeometry) {
+  return (...args: A) => {
+    const key = name + JSON.stringify(args);
+    const known = made.get(key) ?? shape(...args);
+    made.set(key, known);
+    // Callers move and merge what they are given.
+    return known.clone();
+  };
+}
+
 /**
  * Upholstered block: rounded edges, faces that swell by `crown` meters and a few creases. Boxes
  * with flat faces are what make furniture look like a drawing.
  */
-export function softBox([w, h, d]: Vec3, radius: number, crown: number, seed = 0) {
+export const softBox = onlyOnce("soft", ([w, h, d]: Vec3, radius: number, crown: number, seed: number) => {
   const steps = (size: number) => (size < 0.25 ? 6 : 10);
   const box: BufferGeometry = new BoxGeometry(w, h, d, steps(w), steps(h), steps(d));
   box.deleteAttribute("normal").deleteAttribute("uv");
@@ -55,7 +68,7 @@ export function softBox([w, h, d]: Vec3, radius: number, crown: number, seed = 0
   }
   block.setAttribute("uv", new BufferAttribute(uv, 2));
   return block;
-}
+});
 
 /** Follows a flat top and then a rounded edge down: how far out, and how far down. */
 function overEdge(along: number, half: number, round: number): [out: number, drop: number] {
@@ -79,7 +92,7 @@ export interface Drape {
 }
 
 /** Cloth laid over an edge, such as a throw on a bed: it falls in folds and gathers at corners. */
-export function drapedCloth({ width, length, hang: [left, right, end], round = 0.05, loose = 0.006, seed = 0 }: Drape) {
+export const drapedCloth = onlyOnce("drape", ({ width, length, hang: [left, right, end], round = 0.05, loose = 0.006, seed = 0 }: Drape) => {
   const [across, down] = [width + left + right, length + end];
   const [nx, nz] = [Math.ceil(across / 0.035), Math.ceil(down / 0.035)];
   const cloth = new PlaneGeometry(1, 1, nx, nz);
@@ -101,7 +114,7 @@ export function drapedCloth({ width, length, hang: [left, right, end], round = 0
   }
   cloth.computeVertexNormals();
   return cloth;
-}
+});
 
 /** Distance between the folds of a curtain. */
 const PLEAT = 0.13;

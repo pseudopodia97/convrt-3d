@@ -96,8 +96,3 @@ export function towel(kit: Kit, material: MaterialName, [x, y, z]: Vec3, width: 
   kit.soft(material, [width, 0.02, 0.044], [x, y + 0.014, z], { radius: 0.009, crown: 0.002 });
   kit.box("linen", [width + 0.001, 0.02, 0.002], [x, y - drop + 0.07, z + 0.0265]);
 }
-
-/** Folded towels or blankets in a pile. */
-export function folded(kit: Kit, materials: MaterialName[], [x, y, z]: Vec3, [w, d]: [number, number]) {
-  materials.forEach((material, i) => kit.soft(material, [w, 0.05, d], [x, y + 0.025 + i * 0.048, z], { radius: 0.022, crown: 0.005, seed: i }));
-}
