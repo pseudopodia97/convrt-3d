@@ -206,7 +206,6 @@ function buildMaterials(t: Record<string, Texture>) {
     lacquer: new MeshStandardMaterial({ name: "lacquer", color: "#e6dfd3", roughness: 0.42 }),
     ceramic: new MeshStandardMaterial({ name: "ceramic", color: "#f4f3f0", roughness: 0.14 }),
     blackGlass: new MeshStandardMaterial({ name: "blackGlass", color: "#0c0d0e", roughness: 0.07 }),
-    mirror: new MeshStandardMaterial({ name: "mirror", color: "#dfe5e6", metalness: 1, roughness: 0.03 }),
     /** Light grazing a wall from a hidden strip. Painted, because each real strip light costs 1.5 ms. */
     warmWash: new MeshBasicMaterial({
       name: "warmWash",

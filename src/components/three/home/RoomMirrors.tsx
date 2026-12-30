@@ -13,6 +13,8 @@ import { interior } from "../interior";
 const SIZE = 512;
 /** Seconds the camera must rest before a mirror takes its picture. */
 const SETTLE = 0.5;
+/** Seconds the lights take to change over. */
+const RELIGHT = 2.5;
 
 /**
  * Silvered glass showing a picture of its room, taken once from the middle. The picture is laid on
@@ -94,6 +96,7 @@ export function RoomMirrors({ plan }: { plan: FloorPlanTemplate }) {
   const group = useRef<Group>(null);
   const light = useViewerStore((s) => s.lightingPreset);
   const finish = useViewerStore((s) => s.finishPreset);
+  const hour = useViewerStore((s) => s.sunHour);
   const plane = useMemo(() => new PlaneGeometry(MIRROR.width, MIRROR.height), []);
   const mirrors = useMemo(() => {
     const height = ceilingHeight(plan.walls);
@@ -123,21 +126,22 @@ export function RoomMirrors({ plan }: { plan: FloorPlanTemplate }) {
   );
 
   /** Pictures still to take: one side of one room's cube per frame. */
-  const due = useRef({ next: 0, rested: 0 });
+  const due = useRef({ next: 0, rested: 0, relight: 0 });
   useEffect(() => {
-    due.current = { next: 0, rested: 0 };
-  }, [mirrors, light, finish]);
+    due.current = { next: 0, rested: 0, relight: RELIGHT };
+  }, [mirrors, light, hour, finish]);
 
   useFrame(({ gl, scene }, delta) => {
     const home = group.current?.parent;
     if (!home || !group.current) return;
     for (const { glass } of mirrors) glass.uniforms.home.value.copy(home.matrixWorld).invert();
     const d = due.current;
+    d.relight -= delta;
     const mirror = mirrors[Math.floor(d.next / 6)];
     if (!mirror || interior.walk < 1 || !interior.open) return;
     // Never during a flight, where a slow frame shows.
     d.rested = useViewerStore.getState().isTransitioning ? 0 : d.rested + delta;
-    if (d.rested < SETTLE) return;
+    if (d.rested < SETTLE || d.relight > 0) return;
     group.current.visible = false;
     try {
       photograph(gl, scene, mirror, home.matrixWorld, d.next % 6);
