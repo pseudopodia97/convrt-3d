@@ -1,7 +1,13 @@
 import { Vector3 } from "three";
 import { describe, expect, it } from "vitest";
 import type { Vec3 } from "@/types/project";
-import { buildCameraPath, flightDuration, MAX_TURN_RATE } from "./cameraPath";
+import {
+  buildCameraPath,
+  flightDuration,
+  MAX_TURN_RATE,
+  orbitWaypoints,
+  type CameraPose,
+} from "./cameraPath";
 
 const start = { position: [-3, 1.6, 2] as Vec3, target: [-3, 1.6, -2] as Vec3 };
 const end = { position: [4, 1.6, -2] as Vec3, target: [2, 1, -2] as Vec3 };
@@ -90,5 +96,28 @@ describe("buildCameraPath", () => {
       expect(degrees).toBeLessThan((MAX_TURN_RATE / 60) * 1.05);
       previous.copy(direction);
     }
+  });
+});
+
+describe("flights around a tower", () => {
+  const from: CameraPose = { position: [90, 60, 60], target: [0, 45, 0] };
+  const to: CameraPose = { position: [-50, 70, -20], target: [0, 68, 0] };
+  const route = orbitWaypoints(from.position, to.position, 48);
+  const path = buildCameraPath(from, route, to, "target");
+
+  it("goes around instead of through, above ground, with the tower in view", () => {
+    const p = new Vector3();
+    const d = new Vector3();
+    for (let i = 0; i <= 200; i++) {
+      path.sample(i / 200, p, d);
+      expect(Math.hypot(p.x, p.z)).toBeGreaterThan(45);
+      expect(p.y).toBeGreaterThan(5);
+      const toAxis = new Vector3(-p.x, 0, -p.z).normalize();
+      expect(toAxis.dot(d)).toBeGreaterThan(0.8);
+    }
+  });
+
+  it("adds no detour when the direction barely changes", () => {
+    expect(orbitWaypoints([0, 10, 100], [0, 40, 60], 48)).toEqual([]);
   });
 });

@@ -6,6 +6,12 @@ export interface CameraPose {
   target: Vec3;
 }
 
+/**
+ * "travel" leads the view along the path, as when walking through rooms. "target" keeps the
+ * subject in frame, as when circling a building.
+ */
+export type FlightLook = "travel" | "target";
+
 export interface CameraPath {
   length: number;
   /** Writes the camera position and unit view direction at progress t in [0, 1]. */
@@ -87,7 +93,12 @@ function buildView(start: Vector3, end: Vector3, travelAt: (u: number) => Vector
  * which avoids the overshoot that would push a camera into a door frame, and is sampled by arc
  * length for constant speed. The view leads along the path, then settles on the final target.
  */
-export function buildCameraPath(start: CameraPose, waypoints: Vec3[], end: CameraPose): CameraPath {
+export function buildCameraPath(
+  start: CameraPose,
+  waypoints: Vec3[],
+  end: CameraPose,
+  look: FlightLook = "travel",
+): CameraPath {
   const points: Vector3[] = [];
   for (const p of [start.position, ...waypoints, end.position]) {
     const v = new Vector3(...p);
@@ -111,6 +122,19 @@ export function buildCameraPath(start: CameraPose, waypoints: Vec3[], end: Camer
   const curve = new CatmullRomCurve3(points, false, "centripetal");
   curve.arcLengthDivisions = Math.max(200, points.length * 80);
   const length = curve.getLength();
+
+  if (look === "target") {
+    const from = new Vector3(...start.target);
+    const to = new Vector3(...end.target);
+    return {
+      length,
+      sample(t, position, direction) {
+        const u = MathUtils.clamp(t, 0, 1);
+        curve.getPointAt(u, position);
+        direction.lerpVectors(from, to, u).sub(position).normalize();
+      },
+    };
+  }
 
   const view = buildView(startDir, endDir, (u) => {
     const lead = Math.min(1, u + LOOK_AHEAD_M / length);
@@ -155,4 +179,22 @@ export function flightDuration(path: CameraPath, ease: (t: number) => number) {
 
   const byDistance = MathUtils.clamp(1.2 + path.length * 0.32, 1.4, 5.5);
   return Math.min(8, Math.max(byDistance, peak / MAX_TURN_RATE));
+}
+
+/**
+ * Points that carry the camera around a vertical axis at the origin the short way, never closer
+ * than `clearance`, so a flight across a tower goes around it.
+ */
+export function orbitWaypoints(from: Vec3, to: Vec3, clearance: number): Vec3[] {
+  const startAngle = Math.atan2(from[0], from[2]);
+  const turn = unwrap(Math.atan2(to[0], to[2]), startAngle) - startAngle;
+  const startRadius = Math.hypot(from[0], from[2]);
+  const endRadius = Math.hypot(to[0], to[2]);
+  const count = Math.ceil(Math.abs(turn) / (Math.PI / 10));
+  return Array.from({ length: Math.max(0, count - 1) }, (_, i): Vec3 => {
+    const t = (i + 1) / count;
+    const angle = startAngle + turn * t;
+    const radius = Math.max(clearance, MathUtils.lerp(startRadius, endRadius, t));
+    return [Math.sin(angle) * radius, MathUtils.lerp(from[1], to[1], t), Math.cos(angle) * radius];
+  });
 }

@@ -46,6 +46,12 @@ const LOW_SUN_INTENSITY = 5.5;
 const HIGH_SUN_INTENSITY = 4;
 /** The dollhouse has no ceiling, so full sun would burn out its walls. */
 const OPEN_ROOF_SUN = 0.6;
+/**
+ * Outdoors nothing blocks the sky, so it does far more of the lighting than in a room, where
+ * these levels are kept low to leave the work to the fixtures.
+ */
+const OUTDOOR_SKY = 1.9;
+const OUTDOOR_SUN = 0.95;
 const LOW_SUN = new Color("#ffa45c");
 const HIGH_SUN = new Color("#fff3e2");
 
@@ -114,9 +120,11 @@ function HdriSource({ preset, onReady }: { preset: LightingPreset; onReady: (h: 
 interface SceneEnvironmentProps {
   /** Half-width in meters of the area that receives sun shadows. */
   shadowRadius?: number;
+  /** Height the shadow area is centred on. */
+  shadowCenterY?: number;
 }
 
-export function SceneEnvironment({ shadowRadius = 12 }: SceneEnvironmentProps) {
+export function SceneEnvironment({ shadowRadius = 12, shadowCenterY = 0 }: SceneEnvironmentProps) {
   // A tight depth range keeps the shadow bias to millimeters, so light can't leak under walls.
   const sunDistance = shadowRadius * 3;
   const scene = useThree((s) => s.scene);
@@ -126,7 +134,7 @@ export function SceneEnvironment({ shadowRadius = 12 }: SceneEnvironmentProps) {
   const target = useMemo(() => new Object3D(), []);
   const wanted = useRef<LoadedHdri | null>(null);
   const shown = useRef<LoadedHdri | null>(null);
-  const live = useRef({ hour: useViewerStore.getState().sunHour, fade: 0, roof: 1, frame: 0, shadowHour: -1 });
+  const live = useRef({ hour: useViewerStore.getState().sunHour, fade: 0, roof: 1, sky: 1, frame: 0, shadowHour: -1 });
 
   const onReady = useMemo(() => (h: LoadedHdri) => void (wanted.current = h), []);
 
@@ -146,10 +154,13 @@ export function SceneEnvironment({ shadowRadius = 12 }: SceneEnvironmentProps) {
     easing.damp(l, "hour", sunHour, 0.45, dt);
     const { direction, elevationDeg } = sunPosition({ ...site, hour: l.hour });
 
-    easing.damp(l, "roof", viewMode === "DOLLHOUSE" ? OPEN_ROOF_SUN : 1, 0.5, dt);
+    const sunLevel = { TOWER: OUTDOOR_SUN, DOLLHOUSE: OPEN_ROOF_SUN, ROOM: 1 }[viewMode];
+    easing.damp(l, "roof", sunLevel, 0.5, dt);
+    easing.damp(l, "sky", viewMode === "TOWER" ? OUTDOOR_SKY : 1, 0.5, dt);
     if (sun.current) {
       const high = MathUtils.smoothstep(elevationDeg, 4, 35);
       sun.current.position.set(...direction).multiplyScalar(sunDistance);
+      sun.current.position.y += shadowCenterY;
       sun.current.intensity =
         l.roof *
         MathUtils.lerp(LOW_SUN_INTENSITY, HIGH_SUN_INTENSITY, high) *
@@ -176,7 +187,7 @@ export function SceneEnvironment({ shadowRadius = 12 }: SceneEnvironmentProps) {
 
     if (shown.current) {
       const { intensity, background, blur, fill, sunU } = shown.current.preset;
-      scene.environmentIntensity = intensity * l.fade;
+      scene.environmentIntensity = intensity * l.sky * l.fade;
       scene.backgroundIntensity = background * l.fade;
       if (fillLight.current) easing.damp(fillLight.current, "intensity", fill, 0.4, dt);
       scene.backgroundBlurriness = blur;
@@ -195,15 +206,16 @@ export function SceneEnvironment({ shadowRadius = 12 }: SceneEnvironmentProps) {
         <HdriSource preset={preset} onReady={onReady} />
       </Suspense>
       <hemisphereLight ref={fillLight} args={["#f8fafc", "#e2d9ce", 0]} />
-      <primitive object={target} />
+      <primitive object={target} position-y={shadowCenterY} />
       <directionalLight
         ref={sun}
         target={target}
         castShadow
         shadow-autoUpdate={false}
-        shadow-mapSize={[2048, 2048]}
-        shadow-bias={-0.0003}
-        shadow-normalBias={0.02}
+        shadow-mapSize={shadowRadius > 40 ? [4096, 4096] : [2048, 2048]}
+        // Scaled so the offset stays about 1.5 cm in a room and a few centimeters outdoors.
+        shadow-bias={shadowRadius > 40 ? -0.0001 : -0.0003}
+        shadow-normalBias={shadowRadius > 40 ? 0.08 : 0.02}
         shadow-radius={4}
       >
         <orthographicCamera

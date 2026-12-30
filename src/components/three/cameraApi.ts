@@ -1,4 +1,4 @@
-import type { CameraPose } from "@/lib/geometry/cameraPath";
+import type { CameraPose, FlightLook } from "@/lib/geometry/cameraPath";
 import type { ViewMode } from "@/store/useViewerStore";
 import type { Vec3 } from "@/types/project";
 
@@ -6,6 +6,7 @@ export interface FlightRequest {
   to: CameraPose;
   mode: ViewMode;
   waypoints?: Vec3[];
+  look?: FlightLook;
 }
 
 export interface CameraApi {

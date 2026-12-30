@@ -4,7 +4,7 @@ import { CameraControls } from "@react-three/drei";
 import { useFrame, useThree } from "@react-three/fiber";
 import gsap from "gsap";
 import { useEffect, useRef } from "react";
-import { Vector3 } from "three";
+import { Vector3, type PerspectiveCamera } from "three";
 import {
   buildCameraPath,
   flightDuration,
@@ -32,17 +32,31 @@ interface Flight {
   tween: gsap.core.Tween;
 }
 
+/** Nearest visible distance. A larger value outdoors keeps far surfaces from flickering. */
+const NEAR: Record<ViewMode, number> = { TOWER: 1, DOLLHOUSE: 0.2, ROOM: 0.04 };
+
+export interface OrbitLimits {
+  min: number;
+  max: number;
+}
+
 interface CameraRigProps {
+  /** Orbit distances for the tower, which depend on its size. */
+  towerOrbit?: OrbitLimits;
   initialPose: CameraPose;
   initialMode: ViewMode;
 }
 
-export function CameraRig({ initialPose, initialMode }: CameraRigProps) {
+export function CameraRig({ initialPose, initialMode, towerOrbit }: CameraRigProps) {
   const controls = useRef<CameraControls>(null);
   const flight = useRef<Flight | null>(null);
   const scratch = useRef({ position: new Vector3(), direction: new Vector3() });
   const domElement = useThree((s) => s.gl.domElement);
   const start = useRef({ pose: initialPose, mode: initialMode });
+  const orbit = useRef(towerOrbit);
+  useEffect(() => {
+    orbit.current = towerOrbit;
+  }, [towerOrbit]);
   /** Set by the mount effect; the frame loop calls it once a flight reaches its end. */
   const settleRef = useRef<(pose: CameraPose, mode: ViewMode) => void>(() => {});
 
@@ -55,6 +69,13 @@ export function CameraRig({ initialPose, initialMode }: CameraRigProps) {
       Object.assign(c, { minDistance: 0, maxDistance: Infinity, minPolarAngle: 0, maxPolarAngle: Math.PI });
     };
 
+    const setNear = (near: number) => {
+      const camera = c.camera as PerspectiveCamera;
+      if (camera.near === near) return;
+      camera.near = near;
+      camera.updateProjectionMatrix();
+    };
+
     const settle = ({ position, target }: CameraPose, mode: ViewMode) => {
       release();
       const eye = new Vector3(...position);
@@ -63,7 +84,8 @@ export function CameraRig({ initialPose, initialMode }: CameraRigProps) {
       void c.setLookAt(...eye.toArray(), ...look.toArray(), false);
       c.normalizeRotations();
 
-      const limit = LIMITS[mode];
+      const limit = { ...LIMITS[mode], ...(mode === "TOWER" ? orbit.current : null) };
+      setNear(NEAR[mode]);
       Object.assign(c, {
         minDistance: limit.min,
         maxDistance: limit.max,
@@ -86,13 +108,14 @@ export function CameraRig({ initialPose, initialMode }: CameraRigProps) {
       target: c.getTarget(new Vector3(), false).toArray() as Vec3,
     });
 
-    const fly = ({ to, mode, waypoints = [] }: FlightRequest) => {
+    const fly = ({ to, mode, waypoints = [], look }: FlightRequest) => {
       const interrupted = flight.current !== null;
       flight.current?.tween.kill();
       flight.current = null;
       gsap.killTweensOf(domElement);
       c.enabled = false;
       setTransitioning(true);
+      setNear(Math.min(NEAR[mode], NEAR[useViewerStore.getState().viewMode]));
       // Set at take-off, so the backdrop changes during the flight.
       setViewMode(mode);
 
@@ -107,7 +130,7 @@ export function CameraRig({ initialPose, initialMode }: CameraRigProps) {
 
       const from = currentPose();
       release();
-      const path = buildCameraPath(from, waypoints, to);
+      const path = buildCameraPath(from, waypoints, to, look);
       const progress = { t: 0 };
       // A redirected flight is already moving, so it skips the slow start.
       const ease = gsap.parseEase(interrupted ? "sine.out" : "sine.inOut");

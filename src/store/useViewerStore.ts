@@ -5,13 +5,18 @@ import {
   sunPosition,
   type LightingPreset,
 } from "@/lib/geometry/sunPosition";
+import { NO_FILTERS, type UnitFilters } from "@/lib/units/filterUnits";
 
 export type ViewMode = "TOWER" | "DOLLHOUSE" | "ROOM";
 export type FinishPreset = "MARBLE" | "OAK" | "STONE";
 
 interface ViewerState {
   viewMode: ViewMode;
+  hoveredFloor: number | null;
   selectedFloor: number | null;
+  filters: UnitFilters;
+  /** Keeps the compass and sun arc on screen. */
+  showSunPath: boolean;
   selectedUnitId: string | null;
   activeRoomId: string | null;
   /** Always derived from sunHour, so the two can't disagree. */
@@ -28,6 +33,10 @@ interface ViewerState {
   setLightingPreset: (preset: LightingPreset) => void;
   setSite: (site: { lat: number; northAngleDeg: number }) => void;
   setTransitioning: (isTransitioning: boolean) => void;
+  setHoveredFloor: (hoveredFloor: number | null) => void;
+  setSelectedFloor: (selectedFloor: number | null) => void;
+  setFilters: (filters: Partial<UnitFilters>) => void;
+  setShowSunPath: (showSunPath: boolean) => void;
 }
 
 const presetAt = (hour: number, lat: number) =>
@@ -35,7 +44,10 @@ const presetAt = (hour: number, lat: number) =>
 
 export const useViewerStore = create<ViewerState>()((set) => ({
   viewMode: "TOWER",
+  hoveredFloor: null,
   selectedFloor: null,
+  filters: NO_FILTERS,
+  showSunPath: false,
   selectedUnitId: null,
   activeRoomId: null,
   lightingPreset: "GOLDEN_HOUR",
@@ -56,4 +68,8 @@ export const useViewerStore = create<ViewerState>()((set) => ({
     })),
   setSite: (site) => set((s) => ({ site, lightingPreset: presetAt(s.sunHour, site.lat) })),
   setTransitioning: (isTransitioning) => set({ isTransitioning }),
+  setHoveredFloor: (hoveredFloor) => set({ hoveredFloor }),
+  setSelectedFloor: (selectedFloor) => set({ selectedFloor }),
+  setFilters: (filters) => set((s) => ({ filters: { ...s.filters, ...filters } })),
+  setShowSunPath: (showSunPath) => set({ showSunPath }),
 }));
