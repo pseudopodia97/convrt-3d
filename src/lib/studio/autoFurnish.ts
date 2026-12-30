@@ -78,6 +78,8 @@ class Room {
   readonly sides: Side[];
   readonly pieces: Piece[] = [];
   readonly doors: Vec2[] = [];
+  /** Spots just inside each way in. One of them must stay clear. */
+  private ways: Vec2[][] = [];
   readonly centre: Vec2;
   readonly area: number;
   private walls: Block[] = [];
@@ -114,6 +116,7 @@ class Room {
           const middle = plus(a, u, (ends[0] + ends[1]) / 2);
           const depth = o.width >= SLIDING ? 0.9 : o.width + 0.15;
           this.doors.push(plus(middle, n, side.half + 0.35));
+          this.ways.push([plus(middle, n, side.half + 0.35)]);
           this.zones.push({ at: plus(middle, n, depth / 2), u, w: o.width / 2 + 0.1, d: depth / 2 });
         }
       }
@@ -122,7 +125,12 @@ class Room {
       // Where a room opens into the next with no wall between, people walk through.
       let from = 0;
       for (const [start, end] of [...side.walled, [length, length] as [number, number]]) {
-        if (start - from > 0.7 && room.roomType !== "BALCONY") this.doors.push(plus(plus(a, u, (from + start) / 2), n, 0.35));
+        if (start - from > 0.7 && room.roomType !== "BALCONY") {
+          const [first, wide] = [from + 0.35, start - from - 0.7];
+          const steps = Math.ceil(wide / 0.3);
+          this.doors.push(plus(plus(a, u, (from + start) / 2), n, 0.35));
+          this.ways.push(Array.from({ length: steps + 1 }, (_, k) => plus(plus(a, u, first + (wide * k) / steps), n, 0.35)));
+        }
         from = end;
       }
       return [side];
@@ -147,15 +155,17 @@ class Room {
       const p: Vec2 = [x0 + ((i % nx) + 0.5) * cell, y0 + (Math.floor(i / nx) + 0.5) * cell];
       return pointInPolygon(p, this.room.polygon) && this.walls.every((b) => distance(b, p) > 0.28) && solid.every((b) => distance(b, p) > WAY);
     });
-    const nearest = (p: Vec2) => {
+    const nearest = (way: Vec2[]) => {
       let [best, closest] = [-1, 0.45];
       free.forEach((open, i) => {
-        const far = Math.hypot(x0 + ((i % nx) + 0.5) * cell - p[0], y0 + (Math.floor(i / nx) + 0.5) * cell - p[1]);
-        if (open && far < closest) [best, closest] = [i, far];
+        if (!open) return;
+        const at: Vec2 = [x0 + ((i % nx) + 0.5) * cell, y0 + (Math.floor(i / nx) + 0.5) * cell];
+        const far = Math.min(...way.map((p) => apart(at, p)));
+        if (far < closest) [best, closest] = [i, far];
       });
       return best;
     };
-    const starts = this.doors.map(nearest);
+    const starts = this.ways.map(nearest);
     if (starts.some((i) => i < 0)) return false;
     if (starts.length < 2) return true;
     const seen = new Set([starts[0]]);
@@ -204,13 +214,13 @@ class Room {
   }
 
   /** Tries the best-scoring spots first, until one takes the group built round it. */
-  best(type: string, score: (s: { piece: Piece; side: Side; along: number }) => number, group: (p: Piece, side: Side) => Piece[] = (p) => [p]) {
+  best(type: string, score: (s: { piece: Piece; side: Side; along: number }) => number, group: (p: Piece, side: Side) => Piece[] = (p) => [p], overWindows = false) {
     const size = FOOTPRINT[type];
     if (!size) return null;
     const ranked = this.spots(type)
       .filter(({ piece, side, along }) => {
         const covers = side.windows.some(([from, to]) => from < along + size[1] && to > along + size[0]);
-        return !(TALL.has(type) && covers) && this.clear(piece, []);
+        return !(TALL.has(type) && covers && !overWindows) && this.clear(piece, []);
       })
       .map((s) => ({ ...s, value: score(s) }))
       .sort((a, b) => b.value - a.value);
@@ -301,18 +311,19 @@ function dining(r: Room, tucked = false) {
     at: plus(plus(at, rightOf(face), x), face, z),
     face: z < 0 ? face : [-face[0], -face[1]],
   });
-  return spots
-    .sort((a, b) => b.value - a.value)
-    .slice(0, 150)
-    .some(({ at, face }) => {
+  const likely = spots.sort((a, b) => b.value - a.value).slice(0, 150);
+  // A small room seats people along one side only.
+  return [[-0.9, 0.9], [0.9], [-0.9]].some((rows) =>
+    likely.some(({ at, face }) => {
       const set: Piece[] = [
         { type: "dining-table", at, face },
-        ...[-0.6, 0.6].flatMap((x) => [chair(at, face, x, -0.9), chair(at, face, x, 0.9)]),
+        ...[-0.6, 0.6].flatMap((x) => rows.map((z) => chair(at, face, x, z))),
         { type: "pendant-light", at, face, lift: 1.75 },
       ];
       if (rugFits(r, "dining-rug", at, face)) set.unshift({ type: "dining-rug", at, face });
       return r.place(set);
-    });
+    }),
+  );
 }
 
 function kitchen(r: Room, withIsland: boolean) {
@@ -322,8 +333,10 @@ function kitchen(r: Room, withIsland: boolean) {
       side.length * 0.2 - r.toCorner(type, side, along) * 0.4 + Math.min(r.fromDoor(piece.at), 2) * 0.2;
     // The island stands across a working aisle from the counter.
     const island = (p: Piece): Piece => ({ type: "kitchen-island", face: p.face, at: plus(p.at, p.face, 1.9) });
-    if ((withIsland && r.best(type, score, (p) => [p, island(p)])) || r.best(type, score)) break;
+    if ((withIsland && r.best(type, score, (p) => [p, island(p)])) || r.best(type, score)) return;
   }
+  // Every wall has a window or a door, so a window is partly covered rather than having no kitchen.
+  r.best("kitchen-counter-compact", ({ side, along }) => -r.toCorner("kitchen-counter-compact", side, along) - (r.hasWindow(side, along, 1.2) ? 1 : 0), undefined, true);
 }
 
 function living(r: Room) {
@@ -358,13 +371,25 @@ function living(r: Room) {
   r.best("plant", ({ piece, side, along }) => Math.min(r.fromDoor(piece.at), 2) * 0.2 - r.toCorner("plant", side, along));
 }
 
-function bathroom(r: Room) {
+/** Tries the big pieces in each order, since in a small bathroom the first one can leave no room for the rest. */
+function bathroom(empty: () => Room) {
+  const tries = [["shower", "toilet", "vanity"], ["toilet", "vanity", "shower"], ["vanity", "toilet", "shower"]].map((order) => {
+    const r = empty();
+    for (const type of order) fitBathroom(r, type);
+    return r;
+  });
+  // A toilet and basin matter more than a shower.
+  const worth = (r: Room) => r.pieces.reduce((sum, p) => sum + (p.type === "shower" ? 2 : 3), 0);
+  return tries.reduce((a, b) => (worth(b) > worth(a) ? b : a));
+}
+
+function fitBathroom(r: Room, type: string) {
   const corner = (type: string) => ({ piece, side, along }: { piece: Piece; side: Side; along: number }) =>
     Math.min(r.fromDoor(piece.at), 4) * 0.5 - r.toCorner(type, side, along) * 1.5;
-  r.best("shower", corner("shower"));
+  if (type === "shower") r.best("shower", corner("shower"));
   // Away from the door, so it isn't the first thing seen.
-  r.best("toilet", ({ piece }) => Math.min(r.fromDoor(piece.at), 4) * 0.4);
-  r.best("vanity", ({ piece, side, along }) => -apart(piece.at, r.centre) * 0.3 - (r.hasWindow(side, along, 0.6) ? 1 : 0));
+  if (type === "toilet") r.best("toilet", ({ piece }) => Math.min(r.fromDoor(piece.at), 4) * 0.4);
+  if (type === "vanity") r.best("vanity", ({ piece, side, along }) => -apart(piece.at, r.centre) * 0.3 - (r.hasWindow(side, along, 0.6) ? 1 : 0));
 }
 
 function balcony(r: Room, isInside: (p: Vec2) => boolean) {
@@ -424,7 +449,7 @@ export function autoFurnish(d: Drawing, roomIds?: string[]): FurnitureItem[] {
           r = bedroom(() => new Room(d, definition));
           break;
         case "BATHROOM":
-          bathroom(r);
+          r = bathroom(() => new Room(d, definition));
           break;
         case "BALCONY":
           balcony(r, isInside);

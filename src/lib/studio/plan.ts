@@ -101,6 +101,10 @@ export const roomHeight = (p: Pick<PlanDraft, "walls">) => (p.walls.length ? Mat
 export const floorHeightFor = (plans: Pick<PlanDraft, "walls">[]) =>
   Math.round((Math.max(ROOM_HEIGHT.min, ...plans.filter((p) => p.walls.length).map(roomHeight)) + ABOVE_ROOM) * 100) / 100;
 
+/** The usual room height, or less where a tower's floors are low. */
+export const roomHeightFor = (floorHeightM: number) =>
+  Math.round(Math.max(ROOM_HEIGHT.min, Math.min(ROOM_HEIGHT.usual, floorHeightM - ABOVE_ROOM)) * 100) / 100;
+
 function extent(p: Pick<PlanDraft, "walls">) {
   const xs = p.walls.flatMap((w) => [w.start[0], w.end[0]]);
   const ys = p.walls.flatMap((w) => [w.start[1], w.end[1]]);

@@ -124,3 +124,38 @@ export function doorSwing(plan: Pick<FloorPlanTemplate, "rooms">, wall: Wall, o:
   if (!left || !right) return 0;
   return left.roomType !== "LIVING" ? 1.4 : -1.4;
 }
+
+/** The stretches of a balcony's edge that need a railing: those with no wall along them and no room beside them. */
+export function balconyRails(plan: Pick<FloorPlanTemplate, "walls" | "rooms">, polygon: Vec2[]): [Vec2, Vec2][] {
+  return polygon.flatMap((a, i): [Vec2, Vec2][] => {
+    const b = polygon[(i + 1) % polygon.length];
+    const length = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    if (length < 0.1) return [];
+    const [ux, uy] = [(b[0] - a[0]) / length, (b[1] - a[1]) / length];
+    const at = (k: number, out = 0): Vec2 => [a[0] + ux * k - uy * out, a[1] + uy * k + ux * out];
+    // Walls and rooms can end part of the way along.
+    const stops = [...plan.walls.flatMap((w) => [w.start, w.end]), ...plan.rooms.flatMap((r) => r.polygon)]
+      .filter((p) => Math.abs((p[0] - a[0]) * uy - (p[1] - a[1]) * ux) < 0.3)
+      .map((p) => (p[0] - a[0]) * ux + (p[1] - a[1]) * uy)
+      .filter((k) => k > 0.1 && k < length - 0.1);
+    const ends = [0, ...stops.sort((p, q) => p - q), length];
+    const open: [number, number][] = [];
+    for (let k = 1; k < ends.length; k++) {
+      const [from, to] = [ends[k - 1], ends[k]];
+      if (to - from < 0.01) continue;
+      const middle = at((from + to) / 2);
+      const walled = plan.walls.some((w) => {
+        const size = wallLength(w);
+        const [wx, wy] = [(w.end[0] - w.start[0]) / size, (w.end[1] - w.start[1]) / size];
+        const [px, py] = [middle[0] - w.start[0], middle[1] - w.start[1]];
+        const along = px * wx + py * wy;
+        return along > -0.02 && along < size + 0.02 && Math.abs(px * wy - py * wx) < w.thickness / 2 + 0.02;
+      });
+      if (walled || [0.3, -0.3].some((out) => isIndoors(plan, at((from + to) / 2, out)))) continue;
+      const last = open.at(-1);
+      if (last && from - last[1] < 0.01) last[1] = to;
+      else open.push([from, to]);
+    }
+    return open.map(([from, to]) => [at(from), at(to)]);
+  });
+}

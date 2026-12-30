@@ -88,6 +88,8 @@ Plan geometry is in meters. Plan `[x, y]` maps to world `[x, 0, y]`; Y is up. `O
 - `lib/studio/autoFurnish.ts` places furniture by `FOOTPRINT`, back to a wall, clear of doors and windows, and rejects anything that blocks a way through. Keep footprints accurate.
 - Rooms get their label and camera from `roomViews` whenever their outline changes. Plans with the entrance at the top (lowest y) and the balcony at the bottom fit the tower.
 - `FloorPlanCanvas2D` does its own hit testing with `hitTest`; Konva only draws. Traced images live in the `PlanImage` table, are served only by the studio, and are pruned a day after nothing uses them.
+- `PlanFromImage` has AI draw a plan from an uploaded image. `readPlan.ts` asks Claude for walls, openings, rooms and printed sizes in image pixels; `planReading.ts` turns that into a plan (scale, straight walls, turn, furniture) and is tested against `planReading.fixture.ts`. Send images at `readableSize`, or the positions shift.
+- `balconyRails` decides where a balcony has a railing, for both the 3D model and walking.
 - `HomePreview` shows one home without a tower. Raise `interior.version` when a home changes in place, or its sun shadows go stale.
 - Floors must be `floorHeightFor(plans)` high or more. Saving settings and plans both check it.
 - `lib/studio/settings.ts` holds the form's limits and the rules for adding and removing homes, shared by the live preview and the save.
@@ -120,5 +122,7 @@ Bright, airy luxury interiors with real contrast: fixtures and the sun light the
 There is no login. `/studio` and write APIs must not be deployed publicly, and leads have no public read endpoint. `POST /api/leads` is the only public write. It allows 10 requests per address in 10 minutes, counted per process.
 
 Set `SITE_URL` to the public address, for example `https://homes.example`, so links and embed codes use it. Without it they use the address in the browser.
+
+Set `ANTHROPIC_API_KEY` in `.env.local` (never committed) to read floor plans from images. Each reading is billed to that Claude account. Without it, plans are drawn by hand.
 
 Set `LEAD_WEBHOOK_URL` to pass each new lead on, for example to a CRM. It carries buyers' personal details, so use an `https:` address you trust. Without it nothing is sent.

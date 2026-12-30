@@ -4,7 +4,7 @@ import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js
 import { Brush, Evaluator, SUBTRACTION } from "three-bvh-csg";
 import { pointInPolygon } from "@/lib/geometry/polygon";
 import { metricBox } from "@/lib/geometry/metricGeometry";
-import { doorSwing, isIndoors, onWall, SLID, SLIDING, slidingPanels, wallLength } from "@/lib/geometry/homePlacement";
+import { balconyRails, doorSwing, isIndoors, onWall, SLID, SLIDING, slidingPanels, wallLength } from "@/lib/geometry/homePlacement";
 import type { FloorPlanTemplate, Opening, Vec2, Wall } from "@/types/project";
 import { foliage } from "./dressing";
 import { Kit } from "./kit";
@@ -165,14 +165,9 @@ const EDGE_GLOW = 0.75;
 /** Glass rail, lit along its foot, on every side of a balcony that isn't against the home. */
 function addBalcony(kit: Kit, plan: FloorPlanTemplate, polygon: Vec2[]) {
   const centre = [0, 1].map((k) => polygon.reduce((sum, p) => sum + p[k], 0) / polygon.length);
-  polygon.forEach((a, i) => {
-    const b = polygon[(i + 1) % polygon.length];
+  balconyRails(plan, polygon).forEach(([a, b], i) => {
     const length = Math.hypot(b[0] - a[0], b[1] - a[1]);
     const middle: Vec2 = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
-    const beside = [0.3, -0.3].some((d) =>
-      isIndoors(plan, [middle[0] + ((b[1] - a[1]) / length) * d, middle[1] - ((b[0] - a[0]) / length) * d]),
-    );
-    if (beside || length < 0.1) return;
     kit.place([a[0], 0, a[1]], Math.atan2(-(b[1] - a[1]), b[0] - a[0]), () => {
       kit.box("glazing", [length, 0.98, 0.016], [length / 2, 0.52, 0]);
       kit.box("bronze", [length + 0.05, 0.035, 0.05], [length / 2, 1.05, 0]);

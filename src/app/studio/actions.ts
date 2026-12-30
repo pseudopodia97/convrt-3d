@@ -203,18 +203,21 @@ export async function saveInventory(projectId: string, input: UnitInstance[]): P
   revalidatePath("/", "layout");
 }
 
-/** Adds an empty floor plan, or a copy of another one in the project. */
-export async function createPlan(projectId: string, copyOf?: string): Promise<{ error: string } | { id: string }> {
+/** Adds a floor plan: blank, a copy, or one read from an image. */
+export async function createPlan(projectId: string, start?: { copyOf: string } | { draft: PlanDraft }): Promise<{ error: string } | { id: string }> {
   requireStudio();
   const id = idSchema.parse(projectId);
-  const from = idSchema.optional().parse(copyOf);
+  const from = start && "copyOf" in start ? idSchema.parse(start.copyOf) : undefined;
+  const drawn = start && "draft" in start ? planSchema.safeParse(start.draft) : null;
+  if (drawn && !drawn.success) return { error: drawn.error.issues[0].message };
+  const fresh = drawn?.data ?? BLANK_PLAN;
   const result = await db.$transaction(async (tx) => {
     const project = await tx.project.findUnique({ where: { id }, include: { templates: true } });
     if (!project) return GONE;
     if (project.templates.length >= MAX_PLANS) return { error: `A project can have up to ${MAX_PLANS} floor plans` };
     const source = project.templates.find((t) => t.id === from);
     if (from && !source) return PLAN_GONE;
-    const plan = source ? { ...source, id: undefined, name: `${source.name} copy`.slice(0, 60) } : { ...BLANK_PLAN, areaSqFt: 0 };
+    const plan = source ? { ...source, id: undefined, name: `${source.name} copy`.slice(0, 60) } : { ...fresh, areaSqFt: areaSqFt(fresh.rooms) };
     return tx.floorPlanTemplate.create({
       data: {
         ...plan,

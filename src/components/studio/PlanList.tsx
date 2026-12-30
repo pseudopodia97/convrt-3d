@@ -5,27 +5,30 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { createPlan, deletePlan } from "@/app/studio/actions";
-import { unfinished } from "@/lib/studio/plan";
+import { unfinished, type PlanDraft } from "@/lib/studio/plan";
 import type { FloorPlanTemplate } from "@/types/project";
 import { EditorHeader } from "./EditorChrome";
+import { PlanFromImage } from "./PlanFromImage";
 import { PlanThumb } from "./PlanThumb";
 
 const FAILED = { error: "That didn't work. Check that the server is running, then try again." };
 const action = "rounded-full border border-line px-4 py-2 text-sm transition-colors hover:border-gold/60 disabled:opacity-50";
 
-export function PlanList({ projectId, plans, homes }: {
+export function PlanList({ projectId, plans, homes, roomHeight }: {
   projectId: string;
   plans: FloorPlanTemplate[];
   /** Number of homes using each plan. */
   homes: Record<string, number>;
+  /** Height for the rooms of a new plan, which must fit the tower's floors. */
+  roomHeight: number;
 }) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
 
-  const add = (copyOf?: string) =>
+  const add = (from?: { copyOf: string } | { draft: PlanDraft }) =>
     start(async () => {
-      const result = await createPlan(projectId, copyOf).catch(() => FAILED);
+      const result = await createPlan(projectId, from).catch(() => FAILED);
       if ("error" in result) return setError(result.error);
       setError(null);
       router.push(`/studio/${projectId}/plans/${result.id}`);
@@ -41,11 +44,12 @@ export function PlanList({ projectId, plans, homes }: {
       <div className="mx-auto max-w-6xl px-6 py-8">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <h1 className="font-display text-4xl">Floor plans</h1>
-          <button type="button" disabled={pending} onClick={() => add()} className="champagne gap-2 px-5 py-2.5">
+          <button type="button" disabled={pending} onClick={() => add()} className={`${action} flex items-center gap-2`}>
             <Plus size={16} strokeWidth={2} aria-hidden />
-            New floor plan
+            Draw by hand
           </button>
         </div>
+        <PlanFromImage roomHeight={roomHeight} busy={pending} onAdd={(draft) => add({ draft })} />
         {error && <p role="alert" className="mt-4 text-sm">{error}</p>}
         <ul className="mt-8 grid gap-x-8 gap-y-10 sm:grid-cols-2 lg:grid-cols-3">
           {plans.map((p) => {
@@ -66,7 +70,7 @@ export function PlanList({ projectId, plans, homes }: {
                 </p>
                 {missing && <p className="mt-1 text-sm text-gold">Unfinished: {missing.charAt(0).toLowerCase() + missing.slice(1)}</p>}
                 <div className="mt-4 flex flex-wrap gap-2">
-                  <button type="button" disabled={pending} aria-label={`Duplicate ${p.name}`} onClick={() => add(p.id)} className={action}>Duplicate</button>
+                  <button type="button" disabled={pending} aria-label={`Duplicate ${p.name}`} onClick={() => add({ copyOf: p.id })} className={action}>Duplicate</button>
                   <button
                     type="button"
                     disabled={pending || count > 0}

@@ -17,6 +17,7 @@
     "assets": "node scripts/fetch-assets.mjs && node scripts/simplify-models.mjs && node scripts/bake-textures.mjs"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.25.0",
     "@prisma/adapter-better-sqlite3": "7.10.1",
     "@prisma/client": "7.10.1",
     "@react-three/drei": "^10.7.9",

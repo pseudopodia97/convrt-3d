@@ -5,6 +5,7 @@ import { Suspense } from "react";
 import { PlanList } from "@/components/studio/PlanList";
 import { getProjectById } from "@/lib/projects";
 import { requireStudio } from "@/lib/studio/access";
+import { roomHeightFor } from "@/lib/studio/plan";
 
 export const metadata: Metadata = { title: "Floor plans", robots: { index: false } };
 
@@ -25,5 +26,6 @@ async function Plans({ params }: Pick<PageProps<"/studio/[projectId]/plans">, "p
   if (!project) notFound();
   const homes: Record<string, number> = {};
   for (const u of project.units) homes[u.templateId] = (homes[u.templateId] ?? 0) + 1;
-  return <PlanList projectId={project.id} plans={project.floorPlanTemplates} homes={homes} />;
+  const roomHeight = roomHeightFor(project.site.floorHeightM);
+  return <PlanList projectId={project.id} plans={project.floorPlanTemplates} homes={homes} roomHeight={roomHeight} />;
 }

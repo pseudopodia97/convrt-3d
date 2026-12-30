@@ -9,6 +9,7 @@ import { HomePreview } from "@/components/three/home/HomePreview";
 import { autoFurnish } from "@/lib/studio/autoFurnish";
 import { advice, areaSqFt, planSchema, ROOM_HEIGHT, roomHeight, toTemplate, unfinished, type PlanDraft } from "@/lib/studio/plan";
 import { GRID, nudge, remove } from "@/lib/studio/planGeometry";
+import { openImage, uploadImage } from "@/lib/studio/uploadImage";
 import { useStudioStore, type Tool } from "@/store/useStudioStore";
 import type { FacadeStyle, ProjectLocation, RoomType, Vec2 } from "@/types/project";
 import { EditorHeader, SaveBar, type SaveMessage } from "./EditorChrome";
@@ -39,25 +40,11 @@ const FIRST_WIDTH = 14;
 
 const canonical = (p: PlanDraft) => JSON.stringify(planSchema.safeParse(p).data ?? p);
 
-/** Redraws the image at a sensible size, which also drops anything hidden in the file. */
 async function upload(file: File) {
-  const bitmap = await createImageBitmap(file).catch(() => null);
-  if (!bitmap) throw new Error("This file can't be read. Use a PNG, JPG or WebP image. Save a PDF as an image first.");
-  const shrink = Math.min(1, IMAGE_SIDE / Math.max(bitmap.width, bitmap.height));
-  const canvas = document.createElement("canvas");
-  [canvas.width, canvas.height] = [Math.round(bitmap.width * shrink), Math.round(bitmap.height * shrink)];
-  const ctx = canvas.getContext("2d")!;
-  ctx.fillStyle = "#fff";
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
-  ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-  const blob = await new Promise<Blob | null>((done) => canvas.toBlob(done, "image/jpeg", 0.88));
-  const failed = new Error("The image wasn't uploaded. Check that the server is running, then try again.");
-  if (!blob) throw failed;
-  const response = await fetch("/api/studio/plan-images", { method: "POST", headers: { "Content-Type": blob.type }, body: blob }).catch(() => null);
-  if (!response) throw failed;
-  const body = (await response.json().catch(() => ({}))) as { url?: string; error?: string };
-  if (!response.ok || !body.url) throw body.error ? new Error(body.error) : failed;
-  return { url: body.url, width: canvas.width };
+  const image = await openImage(file);
+  const shrink = Math.min(1, IMAGE_SIDE / Math.max(image.width, image.height));
+  const size = { width: Math.round(image.width * shrink), height: Math.round(image.height * shrink) };
+  return { url: await uploadImage(image, size), width: size.width };
 }
 
 const WIDE = "(min-width: 1280px)";

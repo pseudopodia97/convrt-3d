@@ -1,5 +1,5 @@
 import type { FloorPlanTemplate, Opening, RoomDefinition, Vec2, Wall } from "@/types/project";
-import { doorSwing, isIndoors, onWall, passage, SLIDING, wallLength } from "./homePlacement";
+import { balconyRails, doorSwing, isIndoors, onWall, passage, SLIDING, wallLength } from "./homePlacement";
 import { pointInPolygon } from "./polygon";
 
 const CELL = 0.1;
@@ -86,15 +86,8 @@ function solidParts(w: Wall, openings: Opening[]): Block[] {
 /** Where a visitor can walk in a home, worked out from its walls, doorways and furniture. */
 export function buildWalkGrid(plan: FloorPlanTemplate, openings: Opening[]): WalkGrid {
   const walls = plan.walls.flatMap((w) => solidParts(w, openings));
-  const whole = plan.walls.map((w) => block(w.start, w.end, w.thickness / 2));
-  // Balcony edges that no wall runs along carry a railing.
   for (const room of plan.rooms) {
-    if (room.roomType !== "BALCONY") continue;
-    room.polygon.forEach((a, i) => {
-      const b = room.polygon[(i + 1) % room.polygon.length];
-      const middle: Vec2 = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
-      if (whole.every((w) => distanceTo(w, middle) > 0.02)) walls.push(block(a, b, 0.03));
-    });
+    if (room.roomType === "BALCONY") walls.push(...balconyRails(plan, room.polygon).map(([a, b]) => block(a, b, 0.03)));
   }
   const leaves = openings.flatMap((o) => {
     const wall = plan.walls.find((w) => w.id === o.wallId);
