@@ -31,6 +31,8 @@ interface ViewerState {
   roomPicks: number;
   /** The room the visitor is standing in. */
   roomIn: string | null;
+  /** A picture of each room of the open home, as it looks now. */
+  roomImages: Record<string, string>;
   /** Slowly looking round the room, until the visitor takes over. */
   turning: boolean;
   /** False while the chosen home is loading and flying in. */
@@ -61,6 +63,7 @@ interface ViewerState {
   /** Steps into a room, or back out to the plan. */
   setHomeView: (homeView: HomeView, roomId?: string) => void;
   setRoomIn: (roomIn: string | null) => void;
+  setRoomImage: (roomId: string, image: string) => void;
   setTurning: (turning: boolean) => void;
   leaveHome: () => void;
   setHomeOpen: (homeOpen: boolean) => void;
@@ -87,6 +90,7 @@ export const useViewerStore = create<ViewerState>()((set) => ({
   activeRoomId: null,
   roomPicks: 0,
   roomIn: null,
+  roomImages: {},
   turning: false,
   homeOpen: false,
   booking: null,
@@ -114,9 +118,10 @@ export const useViewerStore = create<ViewerState>()((set) => ({
   setShowSunPath: (showSunPath) => set({ showSunPath }),
   setSunInUse: (sunInUse) => set({ sunInUse }),
   enterHome: (selectedUnitId, homeView = "PLAN") =>
-    set({ selectedUnitId, homeView, activeRoomId: null, roomIn: null, homeOpen: false, turning: false }),
+    set({ selectedUnitId, homeView, activeRoomId: null, roomIn: null, roomImages: {}, homeOpen: false, turning: false }),
   setHomeView: (homeView, roomId) => set({ homeView, activeRoomId: roomId ?? null, roomIn: null, turning: false }),
   setRoomIn: (roomIn) => set({ roomIn }),
+  setRoomImage: (roomId, image) => set((s) => ({ roomImages: { ...s.roomImages, [roomId]: image } })),
   setTurning: (turning) => set({ turning }),
   leaveHome: () => set({ selectedUnitId: null, activeRoomId: null, roomIn: null, homeOpen: false, turning: false }),
   setHomeOpen: (homeOpen) => set({ homeOpen }),

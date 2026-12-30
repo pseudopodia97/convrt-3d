@@ -1,5 +1,12 @@
+import { after } from "next/server";
 import { db } from "@/lib/db";
+import { sendLead } from "@/lib/leadWebhook";
+import { rateLimiter } from "@/lib/rateLimit";
 import { leadSchema } from "@/lib/schema/lead";
+import { repayment } from "@/lib/units/emi";
+
+/** Generous, because many phones can share one address on a mobile network. */
+const limit = rateLimiter(10, 10 * 60_000);
 
 /** Saves a visit request. There is deliberately no way to read leads back until login exists. */
 export async function POST(request: Request) {
@@ -11,15 +18,37 @@ export async function POST(request: Request) {
   if (!parsed.success) {
     return Response.json({ error: parsed.error.issues[0].message }, { status: 400 });
   }
-  const { slug, unitId, ...details } = parsed.data;
-  const project = await db.project.findUnique({ where: { slug }, select: { id: true } });
+  // Set by the host. Behind a proxy that passes on what the visitor sends, it can be faked.
+  const wait = limit(request.headers.get("x-forwarded-for")?.split(",")[0].trim() ?? "unknown");
+  if (wait > 0) {
+    return Response.json(
+      { error: "Too many requests from this connection. Try again in a few minutes." },
+      { status: 429, headers: { "Retry-After": String(wait) } },
+    );
+  }
+  const { slug, unitId, loan, ...details } = parsed.data;
+  const project = await db.project.findUnique({ where: { slug }, select: { id: true, name: true } });
   if (!project) return Response.json({ error: "This project is no longer listed" }, { status: 404 });
   const unit = unitId
-    ? await db.unit.findFirst({ where: { projectId: project.id, unitId }, select: { floor: true } })
+    ? await db.unit.findFirst({ where: { projectId: project.id, unitId }, select: { floor: true, priceINR: true } })
     : null;
   if (unitId && !unit) return Response.json({ error: "This home is no longer listed" }, { status: 404 });
-  await db.bookingLead.create({
-    data: { ...details, projectId: project.id, unitId, floor: unit?.floor ?? 0 },
+  const lead = await db.bookingLead.create({
+    data: {
+      ...details,
+      projectId: project.id,
+      unitId,
+      floor: unit?.floor ?? 0,
+      // Worked out from the listed price, not from anything the browser sends.
+      ...(unit &&
+        loan && {
+          loanDownPct: loan.downPaymentPct,
+          loanRatePct: loan.ratePct,
+          loanYears: loan.years,
+          loanEmiINR: repayment(unit.priceINR, loan).monthly,
+        }),
+    },
   });
+  after(() => sendLead({ ...lead, project: { slug, name: project.name }, priceINR: unit?.priceINR ?? null }));
   return Response.json({ ok: true }, { status: 201 });
 }

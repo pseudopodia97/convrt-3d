@@ -81,6 +81,11 @@ model BookingLead {
   phone         String
   preferredDate String
   notes         String   @default("")
+  /// The loan the buyer was considering, if they tried the calculator.
+  loanDownPct   Float?
+  loanRatePct   Float?
+  loanYears     Int?
+  loanEmiINR    Int?
   createdAt     DateTime @default(now())
 
   @@index([projectId, createdAt])

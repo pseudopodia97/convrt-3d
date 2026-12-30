@@ -18,6 +18,7 @@ import { interior } from "../interior";
 import { SlatWall } from "../millwork/SlatWall";
 import { DimensionLines, RoomHotspots } from "./RoomHotspots";
 import { RoomLamps } from "./RoomLamps";
+import { RoomThumbnails } from "./RoomThumbnails";
 import { Walker } from "./Walker";
 
 const DRACO = "/assets/draco/";
@@ -230,6 +231,7 @@ export function Home({ plan, place, grid, facade, onReady }: {
         <Ready onReady={onReady} />
       </Suspense>
       {open && <Walker place={place} grid={grid} />}
+      {open && <RoomThumbnails plan={plan} place={place} grid={grid} />}
       {open && fromAbove && <RoomHotspots plan={plan} />}
     </>
   );

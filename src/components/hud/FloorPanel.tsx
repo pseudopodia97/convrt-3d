@@ -27,7 +27,8 @@ export function FloorPanel({ project }: { project: TowerProject }) {
   useEffect(() => {
     if (!open) return;
     const close = (e: KeyboardEvent) => {
-      if (e.key === "Escape") useViewerStore.getState().setSelectedFloor(null);
+      const s = useViewerStore.getState();
+      if (e.key === "Escape" && !s.booking) s.setSelectedFloor(null);
     };
     window.addEventListener("keydown", close);
     return () => window.removeEventListener("keydown", close);

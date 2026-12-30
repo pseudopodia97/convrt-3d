@@ -30,7 +30,8 @@ export function UnitInspector({ project }: { project: TowerProject }) {
   useEffect(() => {
     if (!unitId) return;
     const back = (e: KeyboardEvent) => {
-      if (e.key === "Escape") useViewerStore.getState().leaveHome();
+      const s = useViewerStore.getState();
+      if (e.key === "Escape" && !s.booking) s.leaveHome();
     };
     window.addEventListener("keydown", back);
     return () => window.removeEventListener("keydown", back);

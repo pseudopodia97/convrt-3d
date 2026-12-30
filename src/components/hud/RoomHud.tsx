@@ -74,6 +74,7 @@ export function RoomList({ project }: { project: TowerProject }) {
   const home = useHome(project);
   const open = useViewerStore((s) => s.homeOpen);
   const roomIn = useViewerStore((s) => s.roomIn);
+  const images = useViewerStore((s) => s.roomImages);
   if (!home || !open) return null;
   return (
     <nav
@@ -86,8 +87,13 @@ export function RoomList({ project }: { project: TowerProject }) {
           type="button"
           aria-current={roomIn === room.id ? "location" : undefined}
           onClick={() => useViewerStore.getState().setActiveRoom(room.id)}
-          className="block w-full rounded-xl px-4 py-2 text-left text-sm whitespace-nowrap text-stone transition-colors hover:text-ivory aria-[current]:bg-ivory/12 aria-[current]:text-ivory max-sm:w-auto"
+          className="flex w-full items-center gap-3 rounded-xl p-1 pr-4 text-left text-sm whitespace-nowrap text-stone transition-colors hover:text-ivory aria-[current]:bg-ivory/12 aria-[current]:text-ivory max-sm:w-auto"
         >
+          <span
+            aria-hidden
+            className="h-10 w-15 shrink-0 rounded-lg bg-ivory/8 bg-cover bg-center"
+            style={images[room.id] ? { backgroundImage: `url(${images[room.id]})` } : undefined}
+          />
           {room.name}
         </button>
       ))}

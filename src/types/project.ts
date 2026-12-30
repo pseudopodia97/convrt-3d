@@ -129,5 +129,10 @@ export interface BookingLead {
   phone: string;
   preferredDate: string;
   notes: string;
+  /** The loan the buyer was considering, if they tried the calculator. */
+  loanDownPct: number | null;
+  loanRatePct: number | null;
+  loanYears: number | null;
+  loanEmiINR: number | null;
   createdAt: string;
 }

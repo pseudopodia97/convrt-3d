@@ -69,6 +69,7 @@ Plan geometry is in meters. Plan `[x, y]` maps to world `[x, 0, y]`; Y is up. `O
 - `homeView` is `PLAN` or `WALK`. `interior.walk` runs 0 to 1 with it: at 1 only the home's own facade is cut away, ceilings are on, and the city stays in view.
 - `lib/geometry/walkGrid.ts` works out where a visitor can stand from walls, open doors and furniture. All movement goes through it. Add a `FOOTPRINT` for every new furniture type that stands on the floor.
 - `Walker` handles clicks, keys and the wheel. Choosing a room raises `roomPicks`; `roomIn` is where the visitor actually stands.
+- `RoomThumbnails` photographs each room for the list while the camera rests. It repeats the tone and grade of `PostFX`, so change both together.
 - `openable` materials ignore indoor lamps, or every city pixel would pay for them.
 - `lib/interior/ceiling.ts` draws all ceilings. They ignore room lamps (`withoutLights`), which would burn white spots into them. `TrayCeiling` is used only by `/dev/rig`.
 
@@ -82,10 +83,6 @@ Bright, airy luxury interiors with real contrast: fixtures and the sun light the
 - **Check:** `/dev/rig/compare` shows all three presets live.
 - **Built, reuse these:** `millwork/` (`TrayCeiling`, `SlatWall`, `FramedWindow` with its city view), `decor/` (`PendantCluster`, `FramedArt`, `Rug`, `Pillow`), `lighting/` (`WindowPortal`, `CoveLights`), `DollhouseBackdrop`.
 
-Still to build, by milestone:
-
-- **M4, the rest:** thumbnails captured from the canvas for the room list; EMI calculator and lead webhook in the booking form.
-
 ## Version pins
 
 - `three` stays below 0.188 until `postprocessing` supports it.
@@ -96,4 +93,6 @@ Still to build, by milestone:
 
 `cacheComponents` is on: database reads call `connection()` first and sit inside `<Suspense>`.
 
-There is no login. `/studio` and write APIs must not be deployed publicly, and leads have no public read endpoint. `POST /api/leads` is the only public write; it needs rate limiting before launch.
+There is no login. `/studio` and write APIs must not be deployed publicly, and leads have no public read endpoint. `POST /api/leads` is the only public write. It allows 10 requests per address in 10 minutes, counted per process.
+
+Set `LEAD_WEBHOOK_URL` to pass each new lead on, for example to a CRM. It carries buyers' personal details, so use an `https:` address you trust. Without it nothing is sent.

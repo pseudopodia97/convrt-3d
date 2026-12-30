@@ -9,9 +9,9 @@ import { clearArea, dollhouseDistance } from "@/lib/geometry/framing";
 import { fitOpenings, homeToWorld, onWall, placeHome, worldToHome, type HomePlace } from "@/lib/geometry/homePlacement";
 import type { TowerLayout, TowerProject } from "@/lib/geometry/towerLayout";
 import { cladHome } from "@/lib/geometry/facade";
-import { balconyDoor, buildWalkGrid, type BalconyDoor, type WalkGrid } from "@/lib/geometry/walkGrid";
+import { balconyDoor, buildWalkGrid, standIn, type BalconyDoor } from "@/lib/geometry/walkGrid";
 import { useViewerStore } from "@/store/useViewerStore";
-import type { FloorPlanTemplate, Vec2, Vec3 } from "@/types/project";
+import type { Vec2, Vec3 } from "@/types/project";
 import { getCamera } from "../cameraApi";
 import { dissolve } from "../dissolve";
 import { interior } from "../interior";
@@ -60,24 +60,6 @@ function homePose(place: HomePlace): CameraPose {
 const FOV = { outside: 42, inside: 58, insidePortrait: 74 };
 /** The view outside is brightened by this much from indoors, as an eye used to daylight sees it. */
 const VIEW_GAIN = 1.5;
-
-/** Where to stand in a room, and what to look at, in the plan. */
-function standIn(plan: FloorPlanTemplate, grid: WalkGrid, roomId: string | null) {
-  const room = plan.rooms.find((r) => r.id === roomId) ?? plan.rooms.find((r) => r.roomType === "LIVING") ?? plan.rooms[0];
-  const { position, target: lookAt } = room.cameraPose;
-  const wanted: Vec2 = [position[0], position[2]];
-  // Clear of open doors: the view must reach well into the room, off to both sides too.
-  const open = (at: Vec2) => {
-    const [dx, dy] = [lookAt[0] - at[0], lookAt[2] - at[1]];
-    const length = Math.hypot(dx, dy);
-    if (length < 1 || grid.roomAt(at) !== room) return false;
-    return [-0.45, 0, 0.45].every((turn) => {
-      const [cos, sin] = [(Math.cos(turn) * 0.9) / length, (Math.sin(turn) * 0.9) / length];
-      return grid.sees(at, [at[0] + dx * cos - dy * sin, at[1] + dx * sin + dy * cos]);
-    });
-  };
-  return { at: grid.nearest(wanted, 2.5, open) ?? grid.nearest(wanted) ?? wanted, lookAt };
-}
 
 const poseIn = (place: HomePlace, at: Vec2, lookAt: Vec3): CameraPose => ({
   position: homeToWorld(place, [at[0], EYE, at[1]]),

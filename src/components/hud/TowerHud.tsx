@@ -42,7 +42,7 @@ export function TowerHud({ project }: { project: TowerProject }) {
         {walking && <RoomHud project={project} />}
         <LightingControls sunPath={!inHome} />
       </div>
-      <BookingDialog slug={project.slug} projectName={project.name} />
+      <BookingDialog slug={project.slug} projectName={project.name} units={units} />
     </div>
   );
 }
