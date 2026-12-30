@@ -34,7 +34,7 @@ export function foliage(kit: Kit, [x, y, z]: Vec3, { stems, height, spread, leaf
     const tall = height * (0.65 + random() * 0.4);
     const out = spread * (0.35 + random() * 0.65);
     const at = (t: number): Vec3 => [x + Math.cos(turn) * out * t * t, y + tall * t * (1 - 0.12 * t), z + Math.sin(turn) * out * t * t];
-    kit.tube("leaf", [at(0), at(0.5), at(1)], 0.0022, { sides: 4 });
+    kit.tube("leaf", [at(0), at(0.5), at(1)], 0.0022, { sides: 3, steps: 1 });
     const count = Math.max(4, Math.round(tall / (leaf * 0.45)));
     for (let k = 1; k <= count; k++) {
       const side = turn + (k % 2 ? 1.1 : -1.1) + (random() - 0.5) * 0.8;

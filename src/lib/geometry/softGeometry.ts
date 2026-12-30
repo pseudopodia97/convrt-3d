@@ -24,7 +24,8 @@ export function onlyOnce<A extends unknown[]>(name: string, shape: (...args: A) 
  * with flat faces are what make furniture look like a drawing.
  */
 export const softBox = onlyOnce("soft", ([w, h, d]: Vec3, radius: number, crown: number, seed: number) => {
-  const steps = (size: number) => (size < 0.25 ? 6 : 10);
+  // Every home draws a hundred of these, so no finer than the eye can tell.
+  const steps = (size: number) => (size < 0.03 ? 2 : size < 0.3 ? 4 : 8);
   const box: BufferGeometry = new BoxGeometry(w, h, d, steps(w), steps(h), steps(d));
   box.deleteAttribute("normal").deleteAttribute("uv");
   const joined = mergeVertices(box, 1e-5);
@@ -94,7 +95,7 @@ export interface Drape {
 /** Cloth laid over an edge, such as a throw on a bed: it falls in folds and gathers at corners. */
 export const drapedCloth = onlyOnce("drape", ({ width, length, hang: [left, right, end], round = 0.05, loose = 0.006, seed = 0 }: Drape) => {
   const [across, down] = [width + left + right, length + end];
-  const [nx, nz] = [Math.ceil(across / 0.035), Math.ceil(down / 0.035)];
+  const [nx, nz] = [Math.ceil(across / 0.055), Math.ceil(down / 0.055)];
   const cloth = new PlaneGeometry(1, 1, nx, nz);
   const { position, uv } = cloth.attributes;
   for (let i = 0; i < position.count; i++) {
@@ -121,7 +122,7 @@ const PLEAT = 0.13;
 
 /** Hanging curtain facing +Z, centred on x = 0 with its foot at y = 0. No two folds are alike. */
 export function curtainGeometry(width: number, height: number, depth: number, seed = 0, pleat = PLEAT) {
-  const cloth = new PlaneGeometry(width, height, Math.max(8, Math.ceil(width / (pleat / 10))), 8);
+  const cloth = new PlaneGeometry(width, height, Math.max(8, Math.ceil(width / (pleat / 7))), 4);
   cloth.translate(0, height / 2, 0);
   const { position } = cloth.attributes;
   for (let i = 0; i < position.count; i++) {
@@ -138,7 +139,7 @@ export function curtainGeometry(width: number, height: number, depth: number, se
 
 /** One leaf growing from the origin along +Y, bending towards +Z. */
 export function leafGeometry(length: number, width: number, bend: number) {
-  const steps = 4;
+  const steps = 2;
   const points: number[] = [];
   const index: number[] = [];
   let [y, z] = [0, 0];

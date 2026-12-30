@@ -37,7 +37,8 @@ function greyTexture(size: number, meters: number, value: (x: number, y: number)
   const image = ctx.createImageData(size, size);
   for (let i = 0; i < size * size; i++) {
     const v = 255 * value(i % size, Math.floor(i / size));
-    image.data.set([v, v, v, 255], i * 4);
+    for (let c = 0; c < 3; c++) image.data[i * 4 + c] = v;
+    image.data[i * 4 + 3] = 255;
   }
   ctx.putImageData(image, 0, 0);
   const texture = new CanvasTexture(canvas);
@@ -91,6 +92,13 @@ export function limewash(meters: number) {
   return texture;
 }
 
+/** Layers of a bed of stone: cells across, stretch along the veins, and weight. */
+const BED = [
+  { period: 2, stretch: 0.5, weight: 0.35 },
+  { period: 7, stretch: 0.4, weight: 0.4 },
+  { period: 29, stretch: 0.3, weight: 0.25 },
+];
+
 interface TileOptions {
   /** Size of the whole picture in meters, and the tiles across and down it. */
   meters: number;
@@ -113,7 +121,7 @@ export function tiles({ meters, columns, rows, joint, colour, grout, vary, vein,
   const size = 1024;
   const random = seeded(seed);
   const shades = Array.from({ length: columns * rows }, () => ({ light: 1 + (random() - 0.5) * 2 * vary, u: random(), v: random() }));
-  const noise = [2, 5, 13, 41].map((period) => tilingNoise(period, random));
+  const noise = BED.map(({ period }) => tilingNoise(period, random));
   const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
   const [face, gap] = [rgb(colour), rgb(grout)];
   const [colours, heights] = [0, 1].map(() => {
@@ -123,24 +131,29 @@ export function tiles({ meters, columns, rows, joint, colour, grout, vary, vein,
     return { canvas, ctx, image: ctx.createImageData(size, size) };
   });
   const [w, h] = [meters / columns, meters / rows];
+  const [paint, relief] = [colours.image.data, heights.image.data];
   for (let i = 0; i < size * size; i++) {
     const x = (((i % size) + 0.5) / size) * meters;
     const column = Math.floor(x / w);
     const y = ((Math.floor(i / size) + 0.5) / size) * meters + (rounded && column % 2 ? h / 2 : 0);
     const row = Math.floor(y / h) % rows;
-    const [dx, dy] = [x - column * w, (y % h)];
+    const dx = x - column * w;
+    const dy = y % h;
     const edge = Math.min(dx, w - dx, dy, h - dy) - joint / 2;
     const tile = shades[row * columns + column];
     // Each tile shows a different part of the same bed of stone, its veins running along it.
-    const at = (k: number, sx: number, sy: number) => noise[k]((tile.u + dx * sx) % 1, (tile.v + dy * sy) % 1);
-    const stone = at(0, 0.5, 0.9) * 0.3 + at(1, 0.4, 1) * 0.3 + at(2, 0.3, 1) * 0.25 + at(3, 0.3, 1) * 0.15;
-    const light = tile.light * (1 + (stone - 0.5) * 2 * vein);
+    let light = tile.light;
+    if (vein) {
+      let stone = 0;
+      for (let k = 0; k < noise.length; k++) stone += noise[k]((tile.u + dx * BED[k].stretch) % 1, (tile.v + dy) % 1) * BED[k].weight;
+      light *= 1 + (stone - 0.5) * 2 * vein;
+    }
     const solid = Math.min(1, Math.max(0, edge / (meters / size) + 0.5));
-    for (let c = 0; c < 3; c++) colours.image.data[i * 4 + c] = gap[c] + (face[c] * light - gap[c]) * solid;
+    for (let c = 0; c < 3; c++) paint[i * 4 + c] = gap[c] + (face[c] * light - gap[c]) * solid;
     const pillow = rounded ? Math.min(1, Math.max(0, edge) / (w * 0.32)) ** 0.5 : 1;
     const height = 255 * solid * (0.35 + 0.65 * pillow);
-    heights.image.data.set([height, height, height, 255], i * 4);
-    colours.image.data[i * 4 + 3] = 255;
+    for (let c = 0; c < 3; c++) relief[i * 4 + c] = height;
+    relief[i * 4 + 3] = paint[i * 4 + 3] = 255;
   }
   const finish = ({ canvas, ctx, image }: typeof colours, srgb: boolean) => {
     ctx.putImageData(image, 0, 0);

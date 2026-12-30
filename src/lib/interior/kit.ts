@@ -110,7 +110,7 @@ export class Kit {
   /** Box centred on `at`. A radius softens its edges. */
   box(material: MaterialName, [w, h, d]: Vec3, at: Vec3, { radius = 0, ...placing }: Placing & { radius?: number } = {}) {
     const geometry = radius
-      ? metricUv(new RoundedBoxGeometry(w, h, d, 2, Math.min(radius, Math.min(w, h, d) / 2.01)))
+      ? metricUv(new RoundedBoxGeometry(w, h, d, radius < 0.01 ? 1 : 2, Math.min(radius, Math.min(w, h, d) / 2.01)))
       : metricBox(w, h, d);
     return this.add(material, material === "oakPanel" ? alongGrain(geometry, [w, h, d]) : geometry, at, placing);
   }
@@ -135,9 +135,9 @@ export class Kit {
   }
 
   /** Round bar bent smoothly through some points. */
-  tube(material: MaterialName, points: Vec3[], radius: number, { closed = false, sides = 8 } = {}) {
+  tube(material: MaterialName, points: Vec3[], radius: number, { closed = false, sides = 8, steps = 4 } = {}) {
     const curve = new CatmullRomCurve3(points.map((p) => new Vector3(...p)), closed, "catmullrom", 0.15);
-    return this.add(material, new TubeGeometry(curve, points.length * 5, radius, sides, closed), [0, 0, 0]);
+    return this.add(material, new TubeGeometry(curve, points.length * steps, radius, sides, closed), [0, 0, 0]);
   }
 
   leaf(material: MaterialName, length: number, width: number, bend: number, at: Vec3, rot: Vec3) {
@@ -162,11 +162,11 @@ export class Kit {
   }
 
   ball(material: MaterialName, radius: number, at: Vec3) {
-    return this.add(material, new SphereGeometry(radius, 28, 18), at);
+    return this.add(material, new SphereGeometry(radius, 24, 14), at);
   }
 
   pillow(material: MaterialName, [w, h, t]: Vec3, at: Vec3, rot: Vec3, seed = 0) {
-    return this.add(material, pillow(w, h, t, seed, 18), at, { rot });
+    return this.add(material, pillow(w, h, t, seed, 12), at, { rot });
   }
 
   /** Flat card facing +Z whose picture fills it once. */
