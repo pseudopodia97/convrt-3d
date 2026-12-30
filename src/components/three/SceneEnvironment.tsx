@@ -50,7 +50,9 @@ const OPEN_ROOF_SUN = 0.6;
  * Outdoors nothing blocks the sky, so it does far more of the lighting than in a room, where
  * these levels are kept low to leave the work to the fixtures.
  */
-const OUTDOOR_SKY = 1.9;
+const OUTDOOR_SKY: Record<LightingPreset, number> = { DAY: 1.7, GOLDEN_HOUR: 1.9, NIGHT: 0.5 };
+/** Bounced room light has no place outside, and at night it would grey out the whole city. */
+const OUTDOOR_FILL: Record<LightingPreset, number> = { DAY: 0.35, GOLDEN_HOUR: 0.3, NIGHT: 0.05 };
 const OUTDOOR_SUN = 0.95;
 const LOW_SUN = new Color("#ffa45c");
 const HIGH_SUN = new Color("#fff3e2");
@@ -147,7 +149,7 @@ export function SceneEnvironment({ shadowRadius = 12, shadowCenterY = 0 }: Scene
   }, [scene]);
 
   useFrame(({ scene }, delta) => {
-    const { sunHour, site, viewMode } = useViewerStore.getState();
+    const { sunHour, site, viewMode, lightingPreset } = useViewerStore.getState();
     const l = live.current;
     const dt = Math.min(delta, 0.1);
 
@@ -156,7 +158,7 @@ export function SceneEnvironment({ shadowRadius = 12, shadowCenterY = 0 }: Scene
 
     const sunLevel = { TOWER: OUTDOOR_SUN, DOLLHOUSE: OPEN_ROOF_SUN, ROOM: 1 }[viewMode];
     easing.damp(l, "roof", sunLevel, 0.5, dt);
-    easing.damp(l, "sky", viewMode === "TOWER" ? OUTDOOR_SKY : 1, 0.5, dt);
+    easing.damp(l, "sky", viewMode === "TOWER" ? OUTDOOR_SKY[lightingPreset] : 1, 0.5, dt);
     if (sun.current) {
       const high = MathUtils.smoothstep(elevationDeg, 4, 35);
       sun.current.position.set(...direction).multiplyScalar(sunDistance);
@@ -189,7 +191,10 @@ export function SceneEnvironment({ shadowRadius = 12, shadowCenterY = 0 }: Scene
       const { intensity, background, blur, fill, sunU } = shown.current.preset;
       scene.environmentIntensity = intensity * l.sky * l.fade;
       scene.backgroundIntensity = background * l.fade;
-      if (fillLight.current) easing.damp(fillLight.current, "intensity", fill, 0.4, dt);
+      if (fillLight.current) {
+        const level = viewMode === "TOWER" ? OUTDOOR_FILL[lightingPreset] : fill;
+        easing.damp(fillLight.current, "intensity", level, 0.4, dt);
+      }
       scene.backgroundBlurriness = blur;
       // Turn the HDRI so its sun shares the directional light's bearing.
       const imageAngle = (sunU - 0.5) * Math.PI * 2;
