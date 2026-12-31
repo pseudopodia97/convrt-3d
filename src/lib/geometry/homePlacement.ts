@@ -1,4 +1,4 @@
-import type { FloorPlanTemplate, Opening, UnitInstance, Vec2, Vec3, Wall } from "@/types/project";
+import type { FloorPlanTemplate, Opening, RoomDefinition, UnitInstance, Vec2, Vec3, Wall } from "@/types/project";
 import { pointInPolygon } from "./polygon";
 import { floorLevel, type Rect, type TowerLayout } from "./towerLayout";
 
@@ -126,7 +126,8 @@ export function doorSwing(plan: Pick<FloorPlanTemplate, "rooms">, wall: Wall, o:
 }
 
 /** The stretches of a balcony's edge that need a railing: those with no wall along them and no room beside them. */
-export function balconyRails(plan: Pick<FloorPlanTemplate, "walls" | "rooms">, polygon: Vec2[]): [Vec2, Vec2][] {
+export function balconyRails(plan: Pick<FloorPlanTemplate, "walls" | "rooms">, { polygon, openAir }: Pick<RoomDefinition, "polygon" | "openAir">): [Vec2, Vec2][] {
+  if (openAir) return [];
   return polygon.flatMap((a, i): [Vec2, Vec2][] => {
     const b = polygon[(i + 1) % polygon.length];
     const length = Math.hypot(b[0] - a[0], b[1] - a[1]);

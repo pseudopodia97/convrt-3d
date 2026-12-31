@@ -27,8 +27,8 @@ interface VisitRequest {
 
 const FAILED = { error: "That didn't work. Check that the server is running, then try again." };
 
-export function RequestList({ projectId, requests, full }: {
-  projectId: string;
+export function RequestList({ projectId, villa, requests, full }: {
+  projectId: string; villa: boolean;
   requests: VisitRequest[];
   /** There may be older ones that aren't shown. */
   full: boolean;
@@ -45,7 +45,7 @@ export function RequestList({ projectId, requests, full }: {
 
   return (
     <>
-      <EditorHeader projectId={projectId} tab="requests" dirty={false} />
+      <EditorHeader projectId={projectId} villa={villa} tab="requests" dirty={false} />
       <div className="mx-auto max-w-4xl px-6 py-8">
         <h1 className="font-display text-4xl">Visit requests</h1>
         {error && <p role="alert" className="mt-4 text-sm">{error}</p>}
@@ -69,7 +69,7 @@ export function RequestList({ projectId, requests, full }: {
                     <p className="mt-1">
                       {!r.home ? "General visit, no home chosen" : (
                         <>
-                          Home <span className="text-ivory">{r.home.unitId}</span>, floor {r.home.floor}
+                          {villa ? "The villa" : <>Home <span className="text-ivory">{r.home.unitId}</span>, floor {r.home.floor}</>}
                           {r.home.now
                             ? `, ${r.home.now.size}, ${formatPrice(r.home.now.priceINR)}, ${STATUS[r.home.now.status].label.toLowerCase()}`
                             : ". It's no longer in the tower."}

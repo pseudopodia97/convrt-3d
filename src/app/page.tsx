@@ -25,8 +25,8 @@ export default function Home() {
 async function ProjectList() {
   const projects = await listProjects({ publishedOnly: true });
   const studio = (
-    <Link href="/studio" className="pointer-events-auto mt-6 inline-block text-sm text-stone transition-colors hover:text-ivory">
-      Open the studio
+    <Link href="/studio" className="champagne pointer-events-auto mt-6 inline-flex px-5 py-2.5 text-sm">
+      + Create New Project in Studio
     </Link>
   );
   if (projects.length === 0) {
@@ -43,6 +43,7 @@ async function ProjectList() {
         {projects.map((p) => {
           const { city } = locationSchema.parse(p.location);
           const { towerFloors } = siteSchema.parse(p.site);
+          const villa = p.archetype === "LUXURY_VILLA";
           return (
             <li key={p.id}>
               <Link
@@ -50,8 +51,9 @@ async function ProjectList() {
                 className="glass block rounded-2xl px-6 py-5 transition-colors hover:border-gold/60"
               >
                 <span className="block font-display text-2xl">{p.name}</span>
+                <span className="mt-1 block text-sm text-gold">{villa ? "Luxury Residence" : "High-Rise Tower"}</span>
                 <span className="mt-1 block text-sm text-stone">
-                  {city}, {towerFloors} floors, {p._count.units} homes
+                  {villa ? `${city}, ${towerFloors} levels` : `${city}, ${towerFloors} floors, ${p._count.units} homes`}
                 </span>
               </Link>
             </li>

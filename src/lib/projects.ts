@@ -42,7 +42,7 @@ export const getPublicProject = cache(async (slug: string) => {
   if (!found.publishedAt && (await currentUser())?.organizationId !== found.organizationId) return null;
   const { project, publishedAt } = found;
   // Plans that no home uses may be unfinished, so they stay in the studio.
-  const used = new Set(project.units.map((u) => u.templateId));
+  const used = new Set([...project.units, ...project.levels].map((u) => u.templateId));
   return {
     project: { ...project, floorPlanTemplates: project.floorPlanTemplates.filter((t) => used.has(t.id)) },
     isDraft: !publishedAt,
@@ -61,6 +61,8 @@ export async function listProjects({ publishedOnly = false } = {}) {
       name: true,
       location: true,
       site: true,
+      archetype: true,
+      levels: true,
       publishedAt: true,
       _count: { select: { units: true, leads: true } },
       // Only the ones nobody has answered.

@@ -87,7 +87,7 @@ function solidParts(w: Wall, openings: Opening[]): Block[] {
 export function buildWalkGrid(plan: FloorPlanTemplate, openings: Opening[]): WalkGrid {
   const walls = plan.walls.flatMap((w) => solidParts(w, openings));
   for (const room of plan.rooms) {
-    if (room.roomType === "BALCONY") walls.push(...balconyRails(plan, room.polygon).map(([a, b]) => block(a, b, 0.03)));
+    if (room.roomType === "BALCONY") walls.push(...balconyRails(plan, room).map(([a, b]) => block(a, b, 0.03)));
   }
   const leaves = openings.flatMap((o) => {
     const wall = plan.walls.find((w) => w.id === o.wallId);

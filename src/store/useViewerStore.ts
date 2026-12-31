@@ -25,6 +25,8 @@ interface ViewerState {
   sunInUse: boolean;
   selectedUnitId: string | null;
   homeView: HomeView;
+  /** Shows a villa's levels together, cut open from the front. */
+  section: boolean;
   /** The room chosen to look at or walk to. */
   activeRoomId: string | null;
   /** Goes up with every choice of room, so choosing the same one again goes back to it. */
@@ -62,6 +64,9 @@ interface ViewerState {
   enterHome: (unitId: string, homeView?: HomeView) => void;
   /** Steps into a room, or back out to the plan. */
   setHomeView: (homeView: HomeView, roomId?: string) => void;
+  /** Chooses a villa's level, and a room on it to walk to. Levels count from 1, like floors. */
+  setLevel: (level: number, roomId?: string) => void;
+  setSection: (section: boolean) => void;
   setRoomIn: (roomIn: string | null) => void;
   setRoomImage: (roomId: string, image: string) => void;
   setTurning: (turning: boolean) => void;
@@ -87,6 +92,7 @@ export const useViewerStore = create<ViewerState>()((set) => ({
   sunInUse: false,
   selectedUnitId: null,
   homeView: "PLAN",
+  section: false,
   activeRoomId: null,
   roomPicks: 0,
   roomIn: null,
@@ -120,10 +126,13 @@ export const useViewerStore = create<ViewerState>()((set) => ({
   enterHome: (selectedUnitId, homeView = "PLAN") =>
     set({ selectedUnitId, homeView, activeRoomId: null, roomIn: null, roomImages: {}, homeOpen: false, turning: false }),
   setHomeView: (homeView, roomId) => set({ homeView, activeRoomId: roomId ?? null, roomIn: null, turning: false }),
+  setLevel: (selectedFloor, roomId) =>
+    set((s) => ({ selectedFloor, section: false, turning: false, ...(roomId ? { activeRoomId: roomId, roomPicks: s.roomPicks + 1 } : { activeRoomId: null }) })),
+  setSection: (section) => set({ section }),
   setRoomIn: (roomIn) => set({ roomIn }),
   setRoomImage: (roomId, image) => set((s) => ({ roomImages: { ...s.roomImages, [roomId]: image } })),
   setTurning: (turning) => set({ turning }),
-  leaveHome: () => set({ selectedUnitId: null, activeRoomId: null, roomIn: null, homeOpen: false, turning: false }),
+  leaveHome: () => set({ section: false, selectedUnitId: null, activeRoomId: null, roomIn: null, homeOpen: false, turning: false }),
   setHomeOpen: (homeOpen) => set({ homeOpen }),
   setActiveRoom: (activeRoomId) => set((s) => ({ activeRoomId, roomPicks: s.roomPicks + 1, turning: false })),
   setFinish: (finishPreset) => set({ finishPreset }),

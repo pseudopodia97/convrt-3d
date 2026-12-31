@@ -76,7 +76,7 @@ const WORLD_INPUTS = `#include <common>
   varying vec3 vIn;
   varying vec3 vScale;`;
 
-function worldAware(material: MeshStandardMaterial, key: string, body: string, functions = "") {
+export function worldAware(material: MeshStandardMaterial, key: string, body: string, functions = "") {
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, towerUniforms);
     for (const [from, to] of WORLD_VARYINGS) shader.vertexShader = shader.vertexShader.replace(from, to);

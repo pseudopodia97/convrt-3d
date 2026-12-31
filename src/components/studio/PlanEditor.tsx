@@ -8,11 +8,11 @@ import { savePlan } from "@/app/studio/actions";
 import { LightingControls } from "@/components/hud/LightingControls";
 import { HomePreview } from "@/components/three/home/HomePreview";
 import { autoFurnish } from "@/lib/studio/autoFurnish";
-import { advice, areaSqFt, planSchema, ROOM_HEIGHT, roomHeight, toTemplate, unfinished, type PlanDraft } from "@/lib/studio/plan";
+import { advice, areaSqFt, PARAPET, planSchema, ROOM_HEIGHT, roomHeight, toTemplate, unfinished, unfinishedLevel, type PlanDraft } from "@/lib/studio/plan";
 import { GRID, nudge, remove } from "@/lib/studio/planGeometry";
 import { openImage, storedSize, uploadImage } from "@/lib/studio/uploadImage";
 import { useStudioStore, type Tool } from "@/store/useStudioStore";
-import type { FacadeStyle, ProjectLocation, RoomType, Vec2 } from "@/types/project";
+import type { FacadeStyle, ProjectLocation, RoomType, Vec2, VillaLevel } from "@/types/project";
 import { EditorHeader, SaveBar, type SaveMessage } from "./EditorChrome";
 import { button, NumberField, PlanInspector, ROOM_TYPES, rotateItem, Section, TYPE_NAME } from "./PlanInspector";
 
@@ -61,6 +61,8 @@ interface PlanEditorProps {
   stored: PlanDraft;
   /** Number of homes that use this plan. */
   homes: number;
+  /** The villa's levels, if the plan belongs to a villa. */
+  levels?: VillaLevel[];
   facade: FacadeStyle;
   location: ProjectLocation;
 }
@@ -79,7 +81,7 @@ export function PlanEditor(props: PlanEditorProps) {
   return <Editor {...props} />;
 }
 
-function Editor({ projectId, planId, homes, facade, location }: PlanEditorProps) {
+function Editor({ projectId, planId, homes, levels, facade, location }: PlanEditorProps) {
   const plan = useStudioStore((s) => s.plan);
   const saved = useStudioStore((s) => s.saved);
   const tool = useStudioStore((s) => s.tool);
@@ -120,7 +122,7 @@ function Editor({ projectId, planId, homes, facade, location }: PlanEditorProps)
     () => toTemplate(planId, { name: "", bhkLabel: "", scalePixelsPerMeter: 1, walls, openings, rooms, furniture }),
     [planId, walls, openings, rooms, furniture],
   );
-  const missing = unfinished(preview);
+  const missing = (levels ? unfinishedLevel : unfinished)(preview);
   const notes = useMemo(() => advice(preview), [preview]);
 
   useEffect(() => {
@@ -264,7 +266,24 @@ function Editor({ projectId, planId, homes, facade, location }: PlanEditorProps)
       </div>
 
       <form noValidate onSubmit={submit} className="flex min-h-0 flex-1 flex-col border-line text-sm text-stone max-md:border-t md:w-96 md:flex-none md:border-r">
-        <EditorHeader projectId={projectId} tab="plans" dirty={dirty} />
+        <EditorHeader projectId={projectId} villa={levels !== undefined} tab="plans" dirty={dirty} />
+        {!!levels?.length && (
+          <nav aria-label="Levels" className="flex gap-1 overflow-x-auto px-6 pt-4 text-sm whitespace-nowrap">
+            {levels.map((l) => (
+              <Link
+                key={l.levelIndex}
+                href={`/studio/${projectId}/plans/${l.templateId}`}
+                aria-current={l.templateId === planId ? "page" : undefined}
+                onNavigate={(e) => {
+                  if (dirty && !window.confirm("Leave without saving your changes?")) e.preventDefault();
+                }}
+                className="rounded-lg px-3 py-1.5 text-stone transition-colors hover:text-ivory aria-[current]:bg-ivory/12 aria-[current]:text-ivory"
+              >
+                {l.name}
+              </Link>
+            ))}
+          </nav>
+        )}
         <div className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto p-6">
           <h1 className="sr-only">Edit floor plan</h1>
           {tool === "scale" && plan.sourceImageUrl && (
@@ -292,24 +311,24 @@ function Editor({ projectId, planId, homes, facade, location }: PlanEditorProps)
               <NumberField
                 label="Room height (m)"
                 value={height}
-                min={ROOM_HEIGHT.min}
+                min={levels && plan.rooms.every((r) => r.roomType === "BALCONY") ? PARAPET : ROOM_HEIGHT.min}
                 max={ROOM_HEIGHT.max}
                 step={0.1}
                 onChange={(h) => edit({ walls: plan.walls.map((w) => ({ ...w, height: h })) }, "height")}
               />
             </div>
             <p className="tabular-nums">
-              {areaSqFt(plan.rooms).toLocaleString("en-IN")} sq ft, {homes === 0 ? "not used by any home yet" : `used by ${homes} ${homes === 1 ? "home" : "homes"}`}
+              {areaSqFt(plan.rooms).toLocaleString("en-IN")} sq ft, {levels ? (homes === 0 ? "not used as a level yet" : "used in the villa") : homes === 0 ? "not used by any home yet" : `used by ${homes} ${homes === 1 ? "home" : "homes"}`}
             </p>
             {!missing && homes === 0 && (
               <Link
-                href={`/studio/${projectId}/inventory?build=${planId}`}
+                href={`/studio/${projectId}/inventory${levels ? "" : `?build=${planId}`}`}
                 onNavigate={(e) => {
                   if (dirty && !window.confirm("Leave without saving your changes?")) e.preventDefault();
                 }}
                 className="champagne self-start px-5 py-2.5"
               >
-                Use in tower
+                {levels ? "Use as a level" : "Use in tower"}
               </Link>
             )}
           </div>
@@ -368,7 +387,7 @@ function Editor({ projectId, planId, homes, facade, location }: PlanEditorProps)
           )}
 
           {(missing || notes.length > 0) && (
-            <Section title={missing ? "Before homes can use it" : "Worth checking"}>
+            <Section title={missing ? "Before it can be used" : "Worth checking"}>
               <ul className="flex list-disc flex-col gap-2 pl-4">
                 {(missing ? [`${missing}.`] : notes).map((n) => <li key={n}>{n}</li>)}
               </ul>

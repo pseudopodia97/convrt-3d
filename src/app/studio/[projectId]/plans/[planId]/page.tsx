@@ -32,7 +32,8 @@ async function Editor({ params }: Pick<PageProps<"/studio/[projectId]/plans/[pla
       projectId={project.id}
       planId={plan.id}
       stored={toDraft(plan)}
-      homes={project.units.filter((u) => u.templateId === plan.id).length}
+      levels={project.archetype === "LUXURY_VILLA" ? project.levels : undefined}
+      homes={(project.archetype === "LUXURY_VILLA" ? project.levels : project.units).filter((u) => u.templateId === plan.id).length}
       facade={project.site.facadeStyle}
       location={project.location}
     />

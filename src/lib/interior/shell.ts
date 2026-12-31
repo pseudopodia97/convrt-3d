@@ -5,7 +5,7 @@ import { Brush, Evaluator, SUBTRACTION } from "three-bvh-csg";
 import { pointInPolygon } from "@/lib/geometry/polygon";
 import { metricBox } from "@/lib/geometry/metricGeometry";
 import { balconyRails, doorSwing, isIndoors, onWall, SLID, SLIDING, slidingPanels, wallLength } from "@/lib/geometry/homePlacement";
-import type { FloorPlanTemplate, Opening, Vec2, Wall } from "@/types/project";
+import type { FloorPlanTemplate, Opening, RoomDefinition, Vec2, Wall } from "@/types/project";
 import { foliage } from "./dressing";
 import { Kit } from "./kit";
 import { addWallDetail } from "./wallDetail";
@@ -163,9 +163,10 @@ const OUTER_SKIN = 0.06;
 const EDGE_GLOW = 0.75;
 
 /** Glass rail, lit along its foot, on every side of a balcony that isn't against the home. */
-function addBalcony(kit: Kit, plan: FloorPlanTemplate, polygon: Vec2[]) {
+function addBalcony(kit: Kit, plan: FloorPlanTemplate, room: RoomDefinition) {
+  const { polygon } = room;
   const centre = [0, 1].map((k) => polygon.reduce((sum, p) => sum + p[k], 0) / polygon.length);
-  balconyRails(plan, polygon).forEach(([a, b], i) => {
+  balconyRails(plan, room).forEach(([a, b], i) => {
     const length = Math.hypot(b[0] - a[0], b[1] - a[1]);
     const middle: Vec2 = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
     kit.place([a[0], 0, a[1]], Math.atan2(-(b[1] - a[1]), b[0] - a[0]), () => {
@@ -243,7 +244,7 @@ export function buildShell(plan: FloorPlanTemplate, openings: Opening[]) {
     const ys = room.polygon.map((p) => p[1]);
     const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
     if (room.roomType === "BALCONY") {
-      addBalcony(kit, plan, room.polygon);
+      addBalcony(kit, plan, room);
       // Kept within the tower's own slab, which is what shows from outside.
       kit.box("wallCap", [x1 - x0, 0.2, y1 - y0], [(x0 + x1) / 2, -0.15, (y0 + y1) / 2]);
       continue;

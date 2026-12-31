@@ -38,7 +38,7 @@ interface Haze {
 }
 
 /** The night photo has a brown, light-polluted sky, so most of it is covered with a deep blue. */
-const HAZE: Record<LightingPreset, Haze> = {
+export const HAZE: Record<LightingPreset, Haze> = {
   DAY: { color: new Color("#c3d6e6"), depth: 620, cover: 0 },
   GOLDEN_HOUR: { color: new Color("#e0a47c"), depth: 560, cover: 0 },
   NIGHT: { color: new Color("#232a3a"), depth: 520, cover: 0.82 },
@@ -174,7 +174,7 @@ function plan(hx: number, hz: number, layout: TowerLayout) {
 }
 
 /** Carries the haze up into the sky, so the city dissolves into it with no hard horizon. */
-function HazeDome({ fog }: { fog: RefObject<Fog> }) {
+export function HazeDome({ fog }: { fog: RefObject<Fog> }) {
   const mesh = useRef<Mesh>(null);
   const material = useMemo(
     () =>

@@ -25,7 +25,8 @@ async function Plans({ params }: Pick<PageProps<"/studio/[projectId]/plans">, "p
   const project = await getProjectById((await params).projectId);
   if (!project) notFound();
   const homes: Record<string, number> = {};
-  for (const u of project.units) homes[u.templateId] = (homes[u.templateId] ?? 0) + 1;
+  const villa = project.archetype === "LUXURY_VILLA";
+  for (const u of villa ? project.levels : project.units) homes[u.templateId] = (homes[u.templateId] ?? 0) + 1;
   const roomHeight = roomHeightFor(project.site.floorHeightM);
-  return <PlanList projectId={project.id} plans={project.floorPlanTemplates} homes={homes} roomHeight={roomHeight} />;
+  return <PlanList villa={villa} projectId={project.id} plans={project.floorPlanTemplates} homes={homes} roomHeight={roomHeight} />;
 }

@@ -8,6 +8,7 @@ import type {
   ProjectSite,
   RoomDefinition,
   UnitInstance,
+  VillaLevel,
   Wall,
 } from "@/types/project";
 
@@ -38,7 +39,21 @@ export const siteSchema = z.object({
   floorHeightM: z.number().min(2.4).max(6),
   facadeStyle: z.enum(["GLASS", "MODERN_CONCRETE", "TERRACE"]),
   customExteriorGlbUrl: modelUrl.optional(),
+  villaStyle: z.enum(["MODERN_CANTILEVER", "TROPICAL_WOOD", "HERITAGE_TILE"]).optional(),
+  hasPool: z.boolean().optional(),
+  hasGarage: z.boolean().optional(),
+  hasDecking: z.boolean().optional(),
+  hasGarden: z.boolean().optional(),
+  boundaryWallHeight: z.number().min(0).max(4).optional(),
 }) satisfies z.ZodType<ProjectSite>;
+
+export const levelSchema = z.object({
+  levelIndex: z.number().int().min(0).max(5),
+  name: z.string().trim().min(1).max(40),
+  elevationM: z.number().min(0).max(40),
+  templateId: id,
+  stair: z.object({ foot: vec2, head: vec2, width: z.number().min(0.7).max(3) }).optional(),
+}) satisfies z.ZodType<VillaLevel>;
 
 export const wallSchema = z.object({
   id,
@@ -82,6 +97,7 @@ export const roomSchema = z.object({
   cameraPose: z.object({ position: vec3, target: vec3 }),
   entryWaypoint: vec3.optional(),
   thumbnailDataUrl: roomPicture.optional(),
+  openAir: z.boolean().optional(),
 }) satisfies z.ZodType<RoomDefinition>;
 
 export const furnitureSchema = z.object({
@@ -120,8 +136,10 @@ export const projectSchema = z.object({
   organizationId: id,
   slug: z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/),
   name: z.string().min(1),
+  archetype: z.enum(["HIGH_RISE_TOWER", "LUXURY_VILLA"]),
   location: locationSchema,
   site: siteSchema,
   floorPlanTemplates: z.array(templateSchema),
   units: z.array(unitSchema),
+  levels: z.array(levelSchema),
 }) satisfies z.ZodType<ProjectConfig>;

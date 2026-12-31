@@ -4,8 +4,9 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { savePictures, setPublished } from "@/app/studio/actions";
 import { TowerStage } from "@/components/three/tower/TowerStage";
+import { VillaStage } from "@/components/three/villa/VillaStage";
 import type { TowerProject } from "@/lib/geometry/towerLayout";
-import { embedCode, isLocal, viewerUrl } from "@/lib/studio/share";
+import { embedCode, embedScript, isLocal, viewerUrl } from "@/lib/studio/share";
 import { useViewerStore } from "@/store/useViewerStore";
 import { CopyButton } from "./CopyButton";
 import { EditorHeader } from "./EditorChrome";
@@ -46,7 +47,8 @@ export function PublishPanel({ projectId, project: latest, pictures, liveSince, 
   if (key !== kept.key) setKept({ key, project: latest });
   const { project } = kept;
 
-  const plans = project.plans.filter((p) => project.units.some((u) => u.templateId === p.id));
+  const villa = project.archetype === "LUXURY_VILLA";
+  const plans = project.plans.filter((p) => (villa ? project.levels : project.units).some((u) => u.templateId === p.id));
   const missing = plans.some((p) => p.rooms.some((r) => !pictures[p.id]?.[r.id]));
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -68,9 +70,18 @@ export function PublishPanel({ projectId, project: latest, pictures, liveSince, 
     try {
       for (const plan of plans) {
         setAt(plan.id);
-        // A home half way up has the city in its windows.
-        const homes = project.units.filter((u) => u.templateId === plan.id).sort((a, b) => a.floor - b.floor);
-        store().enterHome(homes[Math.floor(homes.length / 2)].unitId, "WALK");
+        if (villa) {
+          const level = [...project.levels].sort((a, b) => a.levelIndex - b.levelIndex).findIndex((l) => l.templateId === plan.id) + 1;
+          if (store().selectedUnitId) store().setLevel(level);
+          else {
+            store().setSelectedFloor(level);
+            store().enterHome(project.units[0].unitId, "WALK");
+          }
+        } else {
+          // A home half way up has the city in its windows.
+          const homes = project.units.filter((u) => u.templateId === plan.id).sort((a, b) => a.floor - b.floor);
+          store().enterHome(homes[Math.floor(homes.length / 2)].unitId, "WALK");
+        }
         const done = await until(() => plan.rooms.every((r) => store().roomImages[r.id]), run.signal);
         if (run.signal.aborted) return;
         if (!done) {
@@ -89,7 +100,7 @@ export function PublishPanel({ projectId, project: latest, pictures, liveSince, 
       if (!run.signal.aborted) store().leaveHome();
       setAt(null);
     }
-  }, [plans, project]);
+  }, [plans, project, villa]);
 
   const publish = (on: boolean) => {
     if (!on && !window.confirm(`Take ${project.name} offline? Its link and every website showing it will stop working.`)) return;
@@ -102,11 +113,12 @@ export function PublishPanel({ projectId, project: latest, pictures, liveSince, 
 
   const link = viewerUrl(origin, project.slug);
   const code = embedCode(origin, project.slug, project.name);
+  const script = embedScript(origin, project.slug, project.name);
   const current = plans.find((p) => p.id === at);
   return (
     <div className="flex h-full flex-col md:flex-row-reverse">
       <section aria-label="Live preview" className="relative h-[36dvh] shrink-0 md:h-full md:min-w-0 md:flex-1">
-        <TowerStage project={project} preview />
+        {villa ? <VillaStage project={project} preview /> : <TowerStage project={project} preview />}
         {current && (
           <>
             {/* Turning the view now would hold up the pictures. */}
@@ -118,7 +130,7 @@ export function PublishPanel({ projectId, project: latest, pictures, liveSince, 
         )}
       </section>
       <div className="flex min-h-0 flex-1 flex-col border-line text-sm text-stone max-md:border-t md:w-96 md:flex-none md:border-r">
-        <EditorHeader projectId={projectId} tab="publish" dirty={false} />
+        <EditorHeader projectId={projectId} villa={villa} tab="publish" dirty={false} />
         <div className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto p-6">
           <section className="flex flex-col gap-4">
             <h1 className="font-display text-3xl text-ivory">{liveSince ? "Published" : "Not published"}</h1>
@@ -137,7 +149,7 @@ export function PublishPanel({ projectId, project: latest, pictures, liveSince, 
                 {pending ? "Publishing…" : "Publish"}
               </button>
             )}
-            {project.units.length === 0 && <p>Add homes under Inventory first.</p>}
+            {project.units.length === 0 && <p>{villa ? "Choose its levels under Levels and price first." : "Add homes under Inventory first."}</p>}
           </section>
 
           {liveSince && (
@@ -157,6 +169,9 @@ export function PublishPanel({ projectId, project: latest, pictures, liveSince, 
                   <CopyButton text={code} label="Copy embed code" className={button} />
                   <Link href={`/embed/${project.slug}`} target="_blank" className={button}>Open</Link>
                 </div>
+                <p>If your website builder only takes scripts, use this instead.</p>
+                <textarea readOnly aria-label="Embed script" rows={5} value={script} onFocus={(e) => e.target.select()} className="field mt-0! resize-none font-mono text-xs!" />
+                <CopyButton text={script} label="Copy script" className={`${button} self-start`} />
               </Section>
             </>
           )}

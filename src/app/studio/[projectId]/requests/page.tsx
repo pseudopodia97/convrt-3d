@@ -33,6 +33,7 @@ async function Requests({ params }: Pick<PageProps<"/studio/[projectId]/requests
   return (
     <RequestList
       projectId={project.id}
+      villa={project.archetype === "LUXURY_VILLA"}
       full={rows.length === MAX_REQUESTS}
       requests={rows.map(({ createdAt, contactedAt, preferredDate, unitId, floor, ...r }) => {
         const unit = units.get(unitId);

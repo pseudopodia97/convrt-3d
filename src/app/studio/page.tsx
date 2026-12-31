@@ -18,9 +18,12 @@ export default function StudioPage() {
         <Link href="/" className="text-sm text-stone transition-colors hover:text-ivory">
           convrt-3d
         </Link>
-        <Suspense>
-          <Account />
-        </Suspense>
+        <div className="flex min-w-0 items-center gap-6">
+          <Link href="/studio/team" className="text-sm text-stone transition-colors hover:text-ivory">Team</Link>
+          <Suspense>
+            <Account />
+          </Suspense>
+        </div>
       </div>
       <Suspense fallback={<p role="status" className="mt-8 text-stone">Loading projects…</p>}>
         <Projects />
@@ -45,6 +48,7 @@ async function Projects() {
         name: p.name,
         city: locationSchema.parse(p.location).city,
         floors: siteSchema.parse(p.site).towerFloors,
+        villa: p.archetype === "LUXURY_VILLA",
         homes: p._count.units,
         leads: p._count.leads,
         newLeads: p.leads.length,

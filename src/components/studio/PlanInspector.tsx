@@ -165,6 +165,12 @@ export function PlanInspector({ onProblem }: { onProblem: (text: string) => void
             </select>
           </label>
         )}
+        {room.roomType === "BALCONY" && (
+          <label className="flex items-center justify-between gap-3">
+            At ground level, without a railing
+            <input type="checkbox" checked={!!room.openAir} onChange={(e) => change({ openAir: e.target.checked || undefined })} className="size-5 accent-gold" />
+          </label>
+        )}
         <p className="tabular-nums">
           {polygonArea(room.polygon).toFixed(1)} m² ({Math.round(polygonArea(room.polygon) * SQFT_PER_SQM)} sq ft)
         </p>

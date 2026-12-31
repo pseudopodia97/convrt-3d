@@ -1,11 +1,12 @@
 "use client";
 
 import { ArrowLeft } from "lucide-react";
-import { useEffect } from "react";
+import { useEffect, type ReactNode } from "react";
 import { roomSize } from "@/lib/geometry/roomSize";
 import type { TowerProject } from "@/lib/geometry/towerLayout";
 import { compassFacing, formatPrice } from "@/lib/units/filterUnits";
 import { useViewerStore, type FinishPreset } from "@/store/useViewerStore";
+import { useOpenHome } from "./openHome";
 import { STATUS } from "./unitLabels";
 
 const FINISHES: { value: FinishPreset; label: string; swatch: string }[] = [
@@ -18,7 +19,8 @@ const option =
   "flex-1 rounded-lg px-2 py-2 text-sm text-stone transition-colors hover:text-ivory aria-pressed:bg-ivory/12 aria-pressed:text-ivory";
 
 /** Details and options for the home being viewed. */
-export function UnitInspector({ project }: { project: TowerProject }) {
+export function UnitInspector({ project, children }: { project: TowerProject; children?: ReactNode }) {
+  const home = useOpenHome(project);
   const unitId = useViewerStore((s) => s.selectedUnitId);
   const open = useViewerStore((s) => s.homeOpen);
   const finish = useViewerStore((s) => s.finishPreset);
@@ -37,13 +39,12 @@ export function UnitInspector({ project }: { project: TowerProject }) {
     return () => window.removeEventListener("keydown", back);
   }, [unitId]);
 
-  const unit = project.units.find((u) => u.unitId === unitId);
-  const plan = project.plans.find((p) => p.id === unit?.templateId);
-  if (!unit || !plan) return null;
+  if (!home) return null;
+  const { unit, plan, level } = home;
   const status = STATUS[unit.status];
   return (
     <section
-      aria-label={`Home ${unit.unitId}`}
+      aria-label={level ? project.name : `Home ${unit.unitId}`}
       className="glass pointer-events-auto flex max-h-[46dvh] w-full flex-col rounded-2xl sm:fixed sm:right-4 sm:top-36 sm:max-h-[calc(100dvh-15.5rem)] sm:w-[340px] sm:max-w-[90vw] min-[50rem]:top-20 min-[50rem]:max-h-[calc(100dvh-11.5rem)] lg:max-h-[calc(100dvh-6rem)] short:top-20 short:max-h-[calc(100dvh-6rem)] short:overflow-y-auto"
     >
       <div className="border-b border-line p-4 sm:p-5">
@@ -53,20 +54,20 @@ export function UnitInspector({ project }: { project: TowerProject }) {
           className="-ml-1 flex items-center gap-1.5 rounded-lg px-1 text-sm text-stone transition-colors hover:text-ivory"
         >
           <ArrowLeft size={16} strokeWidth={1.5} aria-hidden />
-          Back to Tower
+          {level ? "Whole Villa" : "Back to Tower"}
         </button>
         <div className="mt-3 flex items-end justify-between gap-3">
-          <h2 className="font-display text-2xl leading-tight sm:text-3xl">Home {unit.unitId}</h2>
+          <h2 className="font-display text-2xl leading-tight sm:text-3xl">{level ? project.name : `Home ${unit.unitId}`}</h2>
           <p className="text-lg tabular-nums">{formatPrice(unit.priceINR)}</p>
         </div>
         <div className="mt-1 flex justify-between gap-3 text-sm text-stone">
           <p>
-            {plan.name}, {plan.bhkLabel}
+            {level ? plan.bhkLabel : `${plan.name}, ${plan.bhkLabel}`}
           </p>
           <p className={status.tone}>{status.label}</p>
         </div>
         <p className="mt-1 text-sm text-stone">
-          Floor {unit.floor}, {area.format(plan.areaSqFt)} sq ft, {compassFacing(unit.facing, project.location.northAngleDeg)} facing
+          {level?.name ?? `Floor ${unit.floor}`}, {area.format(plan.areaSqFt)} sq ft, {compassFacing(unit.facing, project.location.northAngleDeg)} facing
         </p>
       </div>
 
@@ -76,6 +77,7 @@ export function UnitInspector({ project }: { project: TowerProject }) {
             Opening the home…
           </p>
         )}
+        {children}
         <div role="group" aria-label="Floor finish">
           <p className="mb-2 text-sm text-stone">Living area finish</p>
           <div className="grid grid-cols-3 gap-2">

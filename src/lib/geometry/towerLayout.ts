@@ -1,4 +1,6 @@
 import type {
+  Archetype,
+  VillaLevel,
   Facing,
   FloorPlanTemplate,
   ProjectConfig,
@@ -25,6 +27,8 @@ type PlanRect = [x0: number, y0: number, x1: number, y1: number];
 
 /** What the viewer needs in the browser. */
 export interface TowerProject {
+  archetype: Archetype;
+  levels: VillaLevel[];
   name: string;
   slug: string;
   location: ProjectLocation;
@@ -154,6 +158,8 @@ export function homeOutline(t: FloorPlanTemplate): HomeOutline {
 export function toTowerProject(p: ProjectConfig): TowerProject {
   return {
     name: p.name,
+    archetype: p.archetype,
+    levels: p.levels,
     slug: p.slug,
     location: p.location,
     site: p.site,

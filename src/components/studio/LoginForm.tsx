@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
+import Link from "next/link";
 import { setUp, signIn } from "@/app/login/actions";
 
 /** Signs in, or creates the first account of a new installation. */
@@ -36,6 +37,7 @@ export function LoginForm({ isNew }: { isNew: boolean }) {
         <button type="submit" disabled={pending} className="champagne mt-2 justify-center px-5 py-2.5">
           {pending ? "One moment…" : isNew ? "Create account" : "Sign in"}
         </button>
+        {!isNew && <Link href="/login/forgot" className="self-start text-stone transition-colors hover:text-ivory">Forgot your password?</Link>}
       </form>
     </>
   );

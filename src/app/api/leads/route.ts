@@ -1,5 +1,6 @@
 import { after } from "next/server";
 import { db } from "@/lib/db";
+import { alertTeam } from "@/lib/email";
 import { sendLead } from "@/lib/leadWebhook";
 import { rateLimiter } from "@/lib/rateLimit";
 import { leadSchema } from "@/lib/schema/lead";
@@ -27,7 +28,7 @@ export async function POST(request: Request) {
     );
   }
   const { slug, unitId, loan, ...details } = parsed.data;
-  const project = await db.project.findUnique({ where: { slug, publishedAt: { not: null } }, select: { id: true, name: true } });
+  const project = await db.project.findUnique({ where: { slug, publishedAt: { not: null } }, select: { id: true, name: true, organizationId: true } });
   if (!project) return Response.json({ error: "This project is no longer listed" }, { status: 404 });
   const unit = unitId
     ? await db.unit.findFirst({ where: { projectId: project.id, unitId }, select: { floor: true, priceINR: true } })
@@ -49,6 +50,7 @@ export async function POST(request: Request) {
         }),
     },
   });
+  after(() => alertTeam(project.organizationId, project.name, `/studio/${project.id}/requests`));
   after(() => sendLead({ ...lead, project: { slug, name: project.name }, priceINR: unit?.priceINR ?? null }));
   return Response.json({ ok: true }, { status: 201 });
 }

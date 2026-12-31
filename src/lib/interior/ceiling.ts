@@ -127,7 +127,7 @@ export function buildCeilings(plan: FloorPlanTemplate) {
   const height = ceilingHeight(plan.walls) - 0.002;
   const kit = new Kit();
   for (const room of plan.rooms) {
-    if (polygonArea(room.polygon) < 0.1) continue;
+    if (room.openAir || polygonArea(room.polygon) < 0.1) continue;
     if (room.roomType === "BALCONY") {
       addSoffit(kit, room, height);
       continue;
