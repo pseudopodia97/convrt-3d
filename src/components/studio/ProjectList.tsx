@@ -16,6 +16,7 @@ interface ProjectRow {
   city: string;
   floors: number;
   homes: number;
+  villa: boolean;
   leads: number;
   /** Visit requests nobody has answered yet. */
   newLeads: number;
@@ -60,7 +61,7 @@ export function ProjectList({ projects, origin }: { projects: ProjectRow[]; orig
               <div className="min-w-0">
                 <h2 className="font-display text-2xl wrap-anywhere">{p.name}</h2>
                 <p className="mt-1 text-sm text-stone">
-                  {p.isLive ? "Published" : <span className="text-gold">Draft</span>}. {p.city}, {count(p.floors, "floor")}, {count(p.homes, "home")}
+                  {p.isLive ? "Published" : <span className="text-gold">Draft</span>}. {p.villa ? "Luxury villa" : "High-rise tower"} in {p.city}, {p.villa ? count(p.floors, "level") : `${count(p.floors, "floor")}, ${count(p.homes, "home")}`}
                 </p>
                 {p.newLeads > 0 && (
                   <Link href={`/studio/${p.id}/requests`} className="mt-1 inline-block text-sm text-gold underline-offset-4 hover:underline">
@@ -108,7 +109,7 @@ export function ProjectList({ projects, origin }: { projects: ProjectRow[]; orig
       <Dialog dialog={deleting} title={`Delete ${doomed?.name ?? "project"}?`} onClose={() => setDoomed(null)}>
         {doomed && (
           <p className="mt-3 text-sm text-stone">
-            This permanently deletes its floor plans, {count(doomed.homes, "home")} and{" "}
+            This permanently deletes its floor plans, {doomed.villa ? "its price" : count(doomed.homes, "home")} and{" "}
             {count(doomed.leads, "visit request")}. Its viewer link will stop working.
           </p>
         )}
@@ -134,6 +135,7 @@ function NewProject({ dialog }: { dialog: RefObject<HTMLDialogElement | null> })
   const form = useRef<HTMLFormElement>(null);
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
+  const [villa, setVilla] = useState(false);
 
   const submit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -144,7 +146,10 @@ function NewProject({ dialog }: { dialog: RefObject<HTMLDialogElement | null> })
         plans,
         name: String(data.get("name")),
         city: String(data.get("city")),
-        towerFloors: Number(data.get("towerFloors")),
+        archetype: villa ? "LUXURY_VILLA" : "HIGH_RISE_TOWER",
+        plotWidthM: Number(data.get("plotWidthM")),
+        plotDepthM: Number(data.get("plotDepthM")),
+        ...(!villa && { towerFloors: Number(data.get("towerFloors")) }),
       }).catch(() => ({ error: FAILED }));
       if ("error" in result) return setError(result.error);
       router.push(plans === "OWN" ? `/studio/${result.id}/plans` : `/studio/${result.id}`);
@@ -159,10 +164,22 @@ function NewProject({ dialog }: { dialog: RefObject<HTMLDialogElement | null> })
       title="New project"
       onClose={() => {
         setError(null);
+        setVilla(false);
         form.current?.reset();
       }}
     >
       <form ref={form} onSubmit={submit} className="mt-5 flex flex-col gap-4 text-sm text-stone">
+        <fieldset>
+          <legend className="mb-2">What are you building?</legend>
+          <div className="grid grid-cols-2 gap-2">
+            {[false, true].map((v) => (
+              <label key={String(v)} className="cursor-pointer rounded-xl border border-line p-3 transition-colors hover:text-ivory has-checked:border-gold has-checked:text-ivory has-focus-visible:outline-2 has-focus-visible:outline-gold">
+                <input type="radio" name="archetype" checked={villa === v} onChange={() => setVilla(v)} className="sr-only" />
+                {v ? "Standalone Luxury Villa / House" : "High-Rise Residential Tower"}
+              </label>
+            ))}
+          </div>
+        </fieldset>
         <label>
           Project name
           <input name="name" required minLength={2} maxLength={80} autoComplete="off" className="field" />
@@ -171,19 +188,31 @@ function NewProject({ dialog }: { dialog: RefObject<HTMLDialogElement | null> })
           City
           <input name="city" required minLength={2} maxLength={80} defaultValue="Mumbai" className="field" />
         </label>
-        <label>
-          Floors
-          <input name="towerFloors" type="number" required min={1} max={120} defaultValue={20} className="field" />
-        </label>
+        <div key={String(villa)} className="grid grid-cols-3 gap-3">
+          <label>
+            Plot width (m)
+            <input name="plotWidthM" type="number" required min={10} max={500} step="any" defaultValue={villa ? 36 : 72} className="field" />
+          </label>
+          <label>
+            Plot depth (m)
+            <input name="plotDepthM" type="number" required min={10} max={500} step="any" defaultValue={villa ? 42 : 60} className="field" />
+          </label>
+          {!villa && (
+            <label>
+              Floors
+              <input name="towerFloors" type="number" required min={1} max={120} defaultValue={20} className="field" />
+            </label>
+          )}
+        </div>
         <fieldset className="flex flex-col gap-2">
           <legend className="mb-2">Floor plans</legend>
           <label className="flex items-start gap-3">
             <input type="radio" name="plans" value="OWN" defaultChecked className="mt-1 accent-gold" />
-            <span><span className="text-ivory">My own</span><br />Add them from an image or draw them, then fill the tower.</span>
+            <span><span className="text-ivory">My own</span><br />Add them from an image or draw them, then {villa ? "choose one for each level" : "fill the tower"}.</span>
           </label>
           <label className="flex items-start gap-3">
             <input type="radio" name="plans" value="DEMO" className="mt-1 accent-gold" />
-            <span><span className="text-ivory">Demo plans</span><br />A finished tower of 3 and 4 BHK homes to look around.</span>
+            <span><span className="text-ivory">Demo plans</span><br />{villa ? "A finished 4 BHK villa on three levels to look around." : "A finished tower of 3 and 4 BHK homes to look around."}</span>
           </label>
         </fieldset>
         {error && <p role="alert" className="text-ivory">{error}</p>}

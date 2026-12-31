@@ -10,6 +10,8 @@ import { alongWall, isTangled, MIN_WALL } from "./planGeometry";
 const ABOVE_ROOM = 0.6;
 /** Rooms can't be lower, or full-height windows on glass towers would reach the ceiling. */
 export const ROOM_HEIGHT = { min: 2.6, max: 3.6, usual: 2.7 };
+/** Lowest wall round a roof terrace, which has no rooms to stand up in. */
+export const PARAPET = 0.9;
 /** Longest side of a home, in meters. */
 const MAX_SIDE = 40;
 
@@ -36,7 +38,7 @@ export const planSchema = templateSchema
           end: point,
           height: z
             .number()
-            .min(ROOM_HEIGHT.min, `Rooms must be at least ${ROOM_HEIGHT.min} m high`)
+            .min(PARAPET, `Walls must be at least ${PARAPET} m high`)
             .max(ROOM_HEIGHT.max, `Rooms can be up to ${ROOM_HEIGHT.max} m high`),
           thickness: z.number().min(0.05, "Walls must be at least 5 cm thick").max(0.6, "Walls can be up to 60 cm thick"),
         }),
@@ -56,6 +58,7 @@ export const planSchema = templateSchema
       if (isTangled(room.polygon)) fail(`The outline of ${room.name} crosses itself`);
       else if (polygonArea(room.polygon) < 0.5) fail(`${room.name} is too small`);
     }
+    if (p.rooms.some((r) => r.roomType !== "BALCONY") && p.walls.some((w) => w.height < ROOM_HEIGHT.min)) fail(`Rooms must be at least ${ROOM_HEIGHT.min} m high`);
     for (const o of p.openings) {
       const wall = p.walls.find((w) => w.id === o.wallId);
       if (!wall || o.offset + o.width > wallLength(wall) + 0.01) fail("A door or window doesn't fit its wall");
@@ -120,6 +123,10 @@ export function unfinished(p: Pick<PlanDraft, "walls" | "rooms">): string | null
   if (x1 - x0 > MAX_SIDE || y1 - y0 > MAX_SIDE) return `A home can be up to ${MAX_SIDE} m on each side. Check the image scale.`;
   return null;
 }
+
+/** The same for a level of a villa, which may be all outdoors, such as a roof terrace. */
+export const unfinishedLevel = (p: Pick<PlanDraft, "walls" | "rooms">) =>
+  p.walls.length < 3 ? "Draw the walls first" : p.rooms.length === 0 ? "Outline at least one room" : null;
 
 /** Things that will look or work badly in the viewer, though the plan can be saved. */
 export function advice(t: FloorPlanTemplate): string[] {

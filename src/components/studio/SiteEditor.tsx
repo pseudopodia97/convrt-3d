@@ -5,12 +5,13 @@ import { useDeferredValue, useMemo, useState, useTransition, type FormEvent } fr
 import { saveSettings } from "@/app/studio/actions";
 import { LightingControls } from "@/components/hud/LightingControls";
 import { TowerStage } from "@/components/three/tower/TowerStage";
+import { VillaStage } from "@/components/three/villa/VillaStage";
 import type { TowerProject } from "@/lib/geometry/towerLayout";
 import { resizeUnits, settingsSchema, type Settings } from "@/lib/studio/settings";
 import { floorHeightFor } from "@/lib/studio/plan";
 import { plotWarning } from "@/lib/studio/plot";
 import { useViewerStore } from "@/store/useViewerStore";
-import type { FacadeStyle } from "@/types/project";
+import type { FacadeStyle, VillaStyle } from "@/types/project";
 import { EditorHeader, SaveBar, type SaveMessage } from "./EditorChrome";
 
 const STYLES: { id: FacadeStyle; label: string }[] = [
@@ -18,6 +19,18 @@ const STYLES: { id: FacadeStyle; label: string }[] = [
   { id: "MODERN_CONCRETE", label: "Concrete" },
   { id: "TERRACE", label: "Terrace" },
 ];
+
+const VILLA_STYLES: { id: VillaStyle; label: string }[] = [
+  { id: "MODERN_CANTILEVER", label: "Modern" },
+  { id: "TROPICAL_WOOD", label: "Tropical" },
+  { id: "HERITAGE_TILE", label: "Heritage" },
+];
+const FEATURES = [
+  { id: "hasPool", label: "Swimming pool" },
+  { id: "hasDecking", label: "Timber decking" },
+  { id: "hasGarage", label: "Covered parking" },
+  { id: "hasGarden", label: "Garden and trees" },
+] as const;
 
 /** Choosing one fills in the coordinates, which place the sun. */
 const CITIES: Record<string, [lat: number, lng: number]> = {
@@ -47,6 +60,12 @@ const toDraft = ({ name, location: l, site: s }: Pick<TowerProject, "name" | "lo
   towerFloors: String(s.towerFloors),
   floorHeightM: String(s.floorHeightM),
   facadeStyle: s.facadeStyle,
+  villaStyle: s.villaStyle,
+  hasPool: s.hasPool,
+  hasGarage: s.hasGarage,
+  hasDecking: s.hasDecking,
+  hasGarden: s.hasGarden,
+  boundaryWallHeight: s.boundaryWallHeight === undefined ? undefined : String(s.boundaryWallHeight),
 });
 type Draft = ReturnType<typeof toDraft>;
 
@@ -61,6 +80,12 @@ const read = (d: Draft) =>
       towerFloors: number(d.towerFloors),
       floorHeightM: number(d.floorHeightM),
       facadeStyle: d.facadeStyle,
+      villaStyle: d.villaStyle,
+      hasPool: d.hasPool,
+      hasGarage: d.hasGarage,
+      hasDecking: d.hasDecking,
+      hasGarden: d.hasGarden,
+      boundaryWallHeight: d.boundaryWallHeight === undefined ? undefined : number(d.boundaryWallHeight),
     },
   });
 
@@ -71,6 +96,7 @@ export function SiteEditor({ projectId, saved }: { projectId: string; saved: Tow
   const [valid, setValid] = useState<Pick<Settings, "location" | "site">>(saved);
   const [message, setMessage] = useState<SaveMessage>(null);
   const [pending, start] = useTransition();
+  const villa = saved.archetype === "LUXURY_VILLA";
   const { setSunInUse } = useViewerStore.getState();
 
   // Next.js keeps this page alive in the background. Start afresh if the project changed meanwhile,
@@ -100,12 +126,13 @@ export function SiteEditor({ projectId, saved }: { projectId: string; saved: Tow
       ...saved,
       location: shown.location,
       site: { ...saved.site, ...shown.site },
-      units: resizeUnits(saved.units, saved.site.towerFloors, shown.site.towerFloors),
+      units: villa ? saved.units : resizeUnits(saved.units, saved.site.towerFloors, shown.site.towerFloors),
+      levels: saved.levels.map((l) => ({ ...l, elevationM: l.levelIndex * shown.site.floorHeightM })),
     }),
-    [saved, shown],
+    [saved, shown, villa],
   );
-  const overhang = useMemo(() => plotWarning(preview), [preview]);
-  const lost = saved.units.filter((u) => u.floor > number(draft.towerFloors));
+  const overhang = useMemo(() => (villa ? null : plotWarning(preview)), [preview, villa]);
+  const lost = villa ? [] : saved.units.filter((u) => u.floor > number(draft.towerFloors));
   const lostSold = lost.filter((u) => u.status !== "AVAILABLE").length;
 
   const submit = (e: FormEvent) => {
@@ -130,17 +157,17 @@ export function SiteEditor({ projectId, saved }: { projectId: string; saved: Tow
     });
   };
 
-  const text = (key: "lat" | "lng" | "plotWidthM" | "plotDepthM" | "towerFloors" | "floorHeightM", label: string, step: number | "any") => (
+  const text = (key: "lat" | "lng" | "plotWidthM" | "plotDepthM" | "towerFloors" | "floorHeightM" | "boundaryWallHeight", label: string, step: number | "any") => (
     <label>
       {label}
-      <input type="number" required step={step} value={draft[key]} onChange={(e) => change({ [key]: e.target.value })} className="field" />
+      <input type="number" required step={step} value={draft[key] ?? ""} onChange={(e) => change({ [key]: e.target.value })} className="field" />
     </label>
   );
 
   return (
     <div className="flex h-full flex-col md:flex-row-reverse">
       <section aria-label="Live preview" className="relative h-[42dvh] shrink-0 md:h-full md:min-w-0 md:flex-1">
-        <TowerStage project={preview} preview />
+        {villa ? <VillaStage project={preview} preview /> : <TowerStage project={preview} preview />}
         <div className="absolute right-3 bottom-3 left-3 flex justify-end">
           <LightingControls sunPath />
         </div>
@@ -150,9 +177,9 @@ export function SiteEditor({ projectId, saved }: { projectId: string; saved: Tow
         onSubmit={submit}
         className="flex min-h-0 flex-1 flex-col border-line text-sm text-stone max-md:border-t md:w-96 md:flex-none md:border-r"
       >
-        <EditorHeader projectId={projectId} tab="site" dirty={dirty} />
+        <EditorHeader projectId={projectId} villa={villa} tab="site" dirty={dirty} />
         <div className="min-h-0 flex-1 overflow-y-auto p-6">
-          <h1 className="sr-only">Site and tower</h1>
+          <h1 className="sr-only">{villa ? "Site and villa" : "Site and tower"}</h1>
           <div className="flex flex-col gap-4">
             <label>
               Project name
@@ -202,6 +229,40 @@ export function SiteEditor({ projectId, saved }: { projectId: string; saved: Tow
           </div>
           {overhang && <p role="status" className="mt-3 text-gold">{overhang}</p>}
 
+          {villa && (
+            <>
+              <h2 className="mt-8 text-base text-ivory">Villa</h2>
+              <fieldset className="mt-3">
+                <legend>Style</legend>
+                <div className="mt-2 grid grid-cols-3 gap-1 rounded-xl border border-line p-1">
+                  {VILLA_STYLES.map(({ id, label }) => (
+                    <label key={id} className="cursor-pointer rounded-lg py-2 text-center transition-colors hover:text-ivory has-checked:bg-ivory/12 has-checked:text-ivory has-focus-visible:outline-2 has-focus-visible:outline-gold">
+                      <input type="radio" name="villa-style" checked={draft.villaStyle === id} onChange={() => change({ villaStyle: id })} className="sr-only" />
+                      {label}
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
+              <div className="mt-4 grid grid-cols-2 gap-3">
+                {text("floorHeightM", "Level height (m)", 0.1)}
+                {text("boundaryWallHeight", "Boundary wall (m)", 0.1)}
+              </div>
+              <p className="mt-2 text-xs">Levels need a height of at least {floorHeightFor(saved.plans)} m, to fit the rooms and the slab. 0 leaves the plot open.</p>
+              <fieldset className="mt-5 flex flex-col gap-3">
+                <legend className="mb-3">On the plot</legend>
+                {FEATURES.map(({ id, label }) => (
+                  <label key={id} className="flex items-center justify-between gap-3 text-ivory">
+                    {label}
+                    <input type="checkbox" checked={!!draft[id]} onChange={(e) => change({ [id]: e.target.checked })} className="size-5 accent-gold" />
+                  </label>
+                ))}
+              </fieldset>
+              <p className="mt-5">
+                {saved.levels.length} {saved.levels.length === 1 ? "level" : "levels"}. Change them under Levels and price.
+              </p>
+            </>
+          )}
+          {!villa && (<>
           <h2 className="mt-8 text-base text-ivory">Tower</h2>
           <div className="mt-3 grid grid-cols-2 gap-3">
             {text("towerFloors", "Floors", 1)}
@@ -247,6 +308,7 @@ export function SiteEditor({ projectId, saved }: { projectId: string; saved: Tow
               ))}
             </div>
           </fieldset>
+          </>)}
         </div>
         <SaveBar
           message={message}

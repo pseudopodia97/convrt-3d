@@ -4,13 +4,14 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import type { Prisma } from "@/generated/prisma/client";
 import { db } from "@/lib/db";
-import { roomPicture, siteSchema, templateSchema, unitSchema } from "@/lib/schema/project";
+import { levelSchema, roomPicture, siteSchema, templateSchema, unitSchema } from "@/lib/schema/project";
 import { flagshipProject } from "@/lib/seed/flagshipProject";
+import { serenityVilla } from "@/lib/seed/serenityVilla";
 import { currentUser } from "@/lib/studio/access";
 import { inventorySchema, MAX_HOMES_PER_FLOOR, swapPlan } from "@/lib/studio/inventory";
-import { areaSqFt, BLANK_PLAN, floorHeightFor, IMAGE_PATH, planSchema, unfinished, withoutPictures, type PlanDraft } from "@/lib/studio/plan";
-import { floorCount, freeSlug, newProjectSchema, resizeUnits, settingsSchema, type NewProject, type Settings } from "@/lib/studio/settings";
-import type { UnitInstance } from "@/types/project";
+import { areaSqFt, BLANK_PLAN, floorHeightFor, IMAGE_PATH, planSchema, unfinished, unfinishedLevel, withoutPictures, type PlanDraft } from "@/lib/studio/plan";
+import { floorCount, freeSlug, newProjectSchema, resizeUnits, settingsSchema, villaSchema, type NewProject, type Settings, type VillaDraft } from "@/lib/studio/settings";
+import type { UnitInstance, VillaLevel } from "@/types/project";
 
 type Result = { error: string } | undefined;
 type Tx = Prisma.TransactionClient;
@@ -22,6 +23,7 @@ const GONE = { error: "This project no longer exists. Reload the page." };
 const PLAN_GONE = { error: "This floor plan no longer exists. Go back to the list of plans." };
 const MAX_PLANS = 30;
 const json = (value: unknown) => value as Prisma.InputJsonValue;
+const levelsSchema = levelSchema.array();
 const drawn = templateSchema.pick({ walls: true, rooms: true });
 const lookSchema = templateSchema.pick({ walls: true, openings: true, rooms: true, furniture: true });
 
@@ -41,6 +43,9 @@ async function slugFor(tx: Tx, name: string) {
   return freeSlug(name, rows.map((r) => r.slug));
 }
 
+/** The same levels, using copies of their plans. */
+const withPlans = (levels: VillaLevel[], ids: Map<string, string>) => levels.map((l) => ({ ...l, templateId: ids.get(l.templateId) ?? l.templateId }));
+
 /** Starts without floor plans, or with the demo's plans and prices. */
 export async function createProject(input: NewProject): Promise<{ error: string } | { id: string }> {
   const user = await currentUser();
@@ -48,9 +53,12 @@ export async function createProject(input: NewProject): Promise<{ error: string 
   const { organizationId } = user;
   const parsed = newProjectSchema.safeParse(input);
   if (!parsed.success) return { error: parsed.error.issues[0].message };
-  const { name, city, towerFloors } = parsed.data;
-  const { location, site } = flagshipProject;
-  const { floorPlanTemplates, units } = parsed.data.plans === "DEMO" ? flagshipProject : { floorPlanTemplates: [], units: [] };
+  const { name, city, archetype, plotWidthM, plotDepthM } = parsed.data;
+  const villa = archetype === "LUXURY_VILLA";
+  const demo = villa ? serenityVilla : flagshipProject;
+  const { location, site } = demo;
+  const towerFloors = villa ? site.towerFloors : parsed.data.towerFloors;
+  const { floorPlanTemplates, units, levels } = parsed.data.plans === "DEMO" ? demo : { floorPlanTemplates: [], units: [], levels: [] };
 
   const id = await db.$transaction(async (tx) => {
     const project = await tx.project.create({
@@ -59,7 +67,8 @@ export async function createProject(input: NewProject): Promise<{ error: string 
         slug: await slugFor(tx, name),
         name,
         location: json({ ...location, city, northAngleDeg: 0 }),
-        site: json({ ...site, towerFloors }),
+        archetype,
+        site: json({ ...site, towerFloors, ...(plotWidthM && { plotWidthM }), ...(plotDepthM && { plotDepthM }) }),
       },
     });
     const ids = new Map<string, string>();
@@ -85,6 +94,7 @@ export async function createProject(input: NewProject): Promise<{ error: string 
         projectId: project.id,
       })),
     });
+    await tx.project.update({ where: { id: project.id }, data: { levels: json(withPlans(levels, ids)) } });
     return project.id;
   });
   revalidatePath("/", "layout");
@@ -108,6 +118,7 @@ export async function duplicateProject(projectId: string): Promise<Result> {
         name,
         location: json(source.location),
         site: json(source.site),
+        archetype: source.archetype,
       },
     });
     const ids = new Map<string, string>();
@@ -129,6 +140,7 @@ export async function duplicateProject(projectId: string): Promise<Result> {
         unitId, floor, status, priceINR, facing, templateId: ids.get(templateId)!, projectId: project.id,
       })),
     });
+    await tx.project.update({ where: { id: project.id }, data: { levels: json(withPlans(levelsSchema.parse(source.levels), ids)) } });
     return true;
   });
   if (!copied) return GONE;
@@ -167,6 +179,19 @@ export async function saveSettings(projectId: string, input: Settings): Promise<
     const lowest = floorHeightFor(row.templates.map((t) => drawn.parse(t)));
     if (site.floorHeightM < lowest) return `The rooms in this project need a floor height of at least ${lowest} m`;
     const before = siteSchema.parse(row.site);
+    if (row.archetype === "LUXURY_VILLA") {
+      const { floorHeightM } = site;
+      await tx.project.update({
+        where: { id },
+        data: {
+          name,
+          location: json(location),
+          site: json({ ...before, ...site, towerFloors: before.towerFloors }),
+          levels: json(levelsSchema.parse(row.levels).map((l) => ({ ...l, elevationM: l.levelIndex * floorHeightM }))),
+        },
+      });
+      return null;
+    }
     const units: UnitInstance[] = row.units.map((u) => unitSchema.parse(u));
     const added = resizeUnits(units, before.towerFloors, site.towerFloors).slice(units.length);
     await tx.unit.deleteMany({ where: { projectId: id, floor: { gt: site.towerFloors } } });
@@ -198,7 +223,7 @@ export async function saveInventory(projectId: string, input: UnitInstance[], fl
   if (!height.success) return { error: height.error.issues[0].message };
 
   const error = await db.$transaction(async (tx) => {
-    const row = await tx.project.findUnique({ where: { id, organizationId }, select: { site: true, templates: true } });
+    const row = await tx.project.findUnique({ where: { id, organizationId, archetype: "HIGH_RISE_TOWER" }, select: { site: true, templates: true } });
     if (!row) return GONE.error;
     const plans = new Set(row.templates.map((t) => t.id));
     const site = siteSchema.parse(row.site);
@@ -216,6 +241,43 @@ export async function saveInventory(projectId: string, input: UnitInstance[], fl
     await tx.unit.deleteMany({ where: { projectId: id } });
     await tx.unit.createMany({ data: units.map((u) => ({ ...u, projectId: id })) });
     if (towerFloors !== site.towerFloors) await tx.project.update({ where: { id }, data: { site: json({ ...site, towerFloors }) } });
+    return null;
+  });
+  if (error) return { error };
+  revalidatePath("/", "layout");
+}
+
+/** Saves a villa's levels, price and availability. */
+export async function saveVilla(projectId: string, input: VillaDraft): Promise<Result> {
+  const user = await currentUser();
+  if (!user) return SIGNED_OUT;
+  const { organizationId } = user;
+  const id = idSchema.parse(projectId);
+  const parsed = villaSchema.safeParse(input);
+  if (!parsed.success) return { error: parsed.error.issues[0].message };
+  const { levels, priceINR, status } = parsed.data;
+
+  const error = await db.$transaction(async (tx) => {
+    const row = await tx.project.findUnique({ where: { id, organizationId, archetype: "LUXURY_VILLA" }, include: { templates: true, units: true } });
+    if (!row) return GONE.error;
+    for (const { name, templateId } of levels) {
+      const plan = row.templates.find((t) => t.id === templateId);
+      if (!plan) return `The floor plan of ${name} no longer exists. Choose another.`;
+      if (unfinishedLevel(drawn.parse(plan))) return `${plan.name} isn't finished, so ${name} can't use it yet`;
+    }
+    const site = siteSchema.parse(row.site);
+    const before = levelsSchema.parse(row.levels);
+    const next = levels.map((l, levelIndex): VillaLevel => {
+      // Stairs belong to a pair of plans, so they stay only while both do.
+      const same = (i: number) => before[i] && before[i].templateId === levels[i]?.templateId;
+      const { stair } = before[levelIndex] ?? {};
+      return { ...l, levelIndex, elevationM: levelIndex * site.floorHeightM, ...(stair && same(levelIndex) && same(levelIndex + 1) && { stair }) };
+    });
+    await tx.project.update({ where: { id }, data: { levels: json(next), site: json({ ...site, towerFloors: next.length }) } });
+    const home = { templateId: levels[0].templateId, priceINR, status, floor: 1 };
+    const [unit] = row.units;
+    if (unit) await tx.unit.update({ where: { id: unit.id }, data: home });
+    else await tx.unit.create({ data: { ...home, projectId: id, unitId: "VILLA", facing: "SOUTH" } });
     return null;
   });
   if (error) return { error };
@@ -269,11 +331,12 @@ export async function savePlan(planId: string, input: PlanDraft): Promise<Result
   const error = await db.$transaction(async (tx) => {
     const row = await tx.floorPlanTemplate.findUnique({
       where: { id, project: { organizationId } },
-      select: { walls: true, openings: true, rooms: true, furniture: true, project: { select: { site: true } }, _count: { select: { units: true } } },
+      select: { walls: true, openings: true, rooms: true, furniture: true, project: { select: { site: true, levels: true } }, _count: { select: { units: true } } },
     });
     if (!row) return PLAN_GONE.error;
-    const missing = unfinished(parsed.data);
-    if (missing && row._count.units) return `Homes use this plan, so it must stay complete. ${missing}.`;
+    const isLevel = levelsSchema.parse(row.project.levels).some((l) => l.templateId === id);
+    const missing = (isLevel ? unfinishedLevel : unfinished)(parsed.data);
+    if (missing && (isLevel || row._count.units)) return `Homes use this plan, so it must stay complete. ${missing}.`;
     const { floorHeightM } = siteSchema.parse(row.project.site);
     const lowest = floorHeightFor([parsed.data]);
     if (floorHeightM < lowest) {
@@ -303,8 +366,9 @@ export async function deletePlan(planId: string, replacementId?: string): Promis
   const id = idSchema.parse(planId);
   const nextId = idSchema.optional().parse(replacementId);
   const error = await db.$transaction(async (tx) => {
-    const plan = await tx.floorPlanTemplate.findUnique({ where: { id, project: { organizationId } }, select: { projectId: true } });
+    const plan = await tx.floorPlanTemplate.findUnique({ where: { id, project: { organizationId } }, select: { projectId: true, project: { select: { levels: true } } } });
     if (!plan) return null;
+    if (levelsSchema.parse(plan.project.levels).some((l) => l.templateId === id)) return "A level of the villa uses this plan. Give that level another plan under Levels and price first.";
     const { projectId } = plan;
     const units = (await tx.unit.findMany({ where: { projectId } })).map((u) => unitSchema.parse(u));
     if (units.some((u) => u.templateId === id)) {

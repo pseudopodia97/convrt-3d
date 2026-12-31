@@ -45,6 +45,7 @@ async function Projects() {
         name: p.name,
         city: locationSchema.parse(p.location).city,
         floors: siteSchema.parse(p.site).towerFloors,
+        villa: p.archetype === "LUXURY_VILLA",
         homes: p._count.units,
         leads: p._count.leads,
         newLeads: p.leads.length,

@@ -35,6 +35,8 @@ const FOV = { outside: 42, inside: 58, insidePortrait: 74 };
 const VIEW_GAIN = 1.5;
 /** Far enough that the cutting plane touches nothing. */
 const UNCUT = 1e5;
+/** One plane from the start, moved to cut: changing the number of planes recompiles every material. */
+const knife = new Plane(new Vector3(0, 0, -1), UNCUT);
 const nothing = () => {};
 
 const levelNumber = () => useViewerStore.getState().selectedFloor ?? 1;
@@ -125,15 +127,11 @@ function VillaStage({ project, levels, overview }: { project: TowerProject; leve
   const leaving = useRef(false);
   /** Changes the scene once the current frame is drawn, under a still of it. */
   const swap = useRef<(() => void) | null>(null);
-  // One plane from the start, moved to cut: changing the number of planes recompiles every material.
-  const knife = useMemo(() => new Plane(new Vector3(0, 0, -1), UNCUT), []);
 
   useLayoutEffect(() => {
-    gl.clippingPlanes = [knife];
-    return () => {
-      gl.clippingPlanes = [];
-    };
-  }, [gl, knife]);
+    knife.constant = UNCUT;
+    Object.assign(gl, { clippingPlanes: [knife] });
+  }, [gl]);
 
   useLayoutEffect(() => {
     const { width, depth } = size(levels);

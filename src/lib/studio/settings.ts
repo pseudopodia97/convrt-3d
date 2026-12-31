@@ -24,6 +24,13 @@ export const settingsSchema = z.object({
     // Saving also checks it against the height of the rooms, with floorHeightFor.
     floorHeightM: range("floor height", 3.2, 6),
     facadeStyle: z.enum(["GLASS", "MODERN_CONCRETE", "TERRACE"]),
+    // Villas only.
+    villaStyle: z.enum(["MODERN_CANTILEVER", "TROPICAL_WOOD", "HERITAGE_TILE"]).optional(),
+    hasPool: z.boolean().optional(),
+    hasGarage: z.boolean().optional(),
+    hasDecking: z.boolean().optional(),
+    hasGarden: z.boolean().optional(),
+    boundaryWallHeight: range("boundary wall height", 0, 4).optional(),
   }),
 });
 export type Settings = z.infer<typeof settingsSchema>;
@@ -31,11 +38,26 @@ export type Settings = z.infer<typeof settingsSchema>;
 export const newProjectSchema = z.object({
   name: projectName,
   city,
-  towerFloors: floorCount,
+  archetype: z.enum(["HIGH_RISE_TOWER", "LUXURY_VILLA"]).default("HIGH_RISE_TOWER"),
+  plotWidthM: range("plot width", 10, 500).optional(),
+  plotDepthM: range("plot depth", 10, 500).optional(),
+  /** Ignored for a villa, whose floors are its levels. */
+  towerFloors: floorCount.default(1),
   /** OWN starts without floor plans or homes. */
   plans: z.enum(["OWN", "DEMO"]),
 });
-export type NewProject = z.infer<typeof newProjectSchema>;
+export type NewProject = z.input<typeof newProjectSchema>;
+
+/** A villa's levels from the ground up, and its price and availability. */
+export const villaSchema = z.object({
+  levels: z
+    .array(z.object({ name: z.string().trim().min(1, "Name every level").max(40, "Use shorter level names"), templateId: z.string().min(1) }))
+    .min(1, "Add at least one level")
+    .max(5, "A villa can have up to 5 levels"),
+  priceINR: range("price", 1, 2_000_000_000).int("Use a whole number of rupees"),
+  status: z.enum(["AVAILABLE", "HOLD", "SOLD"]),
+});
+export type VillaDraft = z.infer<typeof villaSchema>;
 
 /**
  * Homes after a change in the number of floors. Lost floors take their homes with them.
