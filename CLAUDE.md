@@ -8,7 +8,7 @@
 
 - `npm run dev`: starts the local database, applies migrations, seeds the demo project in a new database, starts Next.js
 - `npm run typecheck`, `npm run lint`, `npm test`, `npm run build`: all must pass before a milestone is done
-- `npm run db:reseed`: resets the demo project and **deletes its leads**
+- `npm run db:reseed`: resets both demo projects (Skyline Residences, Serenity Villa) and **deletes their leads**
 - `npm run assets`: re-downloads the CC0 assets listed in `scripts/fetch-assets.mjs`
 
 ## Layout
@@ -78,6 +78,15 @@ Plan geometry is in meters. Plan `[x, y]` maps to world `[x, 0, y]`; Y is up. `O
 - `openable` materials ignore indoor lamps, or every city pixel would pay for them.
 - `lib/interior/ceiling.ts` draws all ceilings. They ignore room lamps (`withoutLights`), which would burn white spots into them. `TrayCeiling` is used only by `/dev/rig`.
 
+## Villa
+
+- `Project.archetype` is `HIGH_RISE_TOWER` or `LUXURY_VILLA`. A villa has one unit, `VILLA`, so price, booking and leads work as for a home. `selectedFloor` counts its levels from 1.
+- `levels` lists the floors from the ground up. Each is an ordinary floor plan; all share one coordinate frame, so plans must line up on the drawing sheet. `stair` on a level leads to the next one. Without it visitors fade between levels.
+- `lib/geometry/villa.ts` places levels, slabs and stairs (`levelParts`, `climb`) and the plot (`planEstate`). `components/three/villa/` draws them.
+- `openAir` on a `BALCONY` room means ground level: no railing or ceiling. Roof terraces are levels with only `BALCONY` rooms and low walls.
+- The section view moves one clipping plane that is always there; changing the number of planes recompiles every material. Lamps are mounted for the active level only.
+- Check levels with `unfinishedLevel`, not `unfinished`. `saveVilla` saves levels and price; `saveInventory` is for towers.
+
 ## Studio
 
 - `/studio` lists projects; `/studio/[projectId]` edits the site and tower, and `/inventory` under it edits homes. `EditorChrome` holds the shared tabs, save bar and unsaved-changes warning.
@@ -127,10 +136,12 @@ On Vercel, `vercel-build` applies migrations in production deployments only, and
 
 `lib/studio/access.ts` holds the login: a random token in an http-only cookie, its hash in `Session`, 30 days. Every studio query must filter by the user's `organizationId`; a project id alone is never enough. Drafts in the viewer open only for their own organization. Passwords are hashed in `password.ts`.
 
-On a new installation `/login` creates the first account in development only. In production, or for more people or a forgotten password, run `npm run studio:account -- someone@example.com`. All accounts share the default organization.
+On a new installation `/login` creates the first account in development only. In production, run `npm run studio:account -- someone@example.com`. After that, `/studio/team` adds and removes people and makes one-time password links (`passwordLink.ts`, only the hash is stored). All accounts share the default organization.
 
-Leads are buyers' personal details. They are read only through `listRequests`, for `/studio/[projectId]/requests`. `POST /api/leads` is the only public write. It allows 10 requests per address in 10 minutes, counted in the `RateLimit` table.
+Leads are buyers' personal details. They are read only through `listRequests`, for `/studio/[projectId]/requests`. `POST /api/leads` is the only public write apart from the login pages. Leads allow 10 requests per address in 10 minutes, counted in the `RateLimit` table. `GET /api/projects` lists published projects without buyers' details; its `POST` needs a login.
 
 Set `SITE_URL` to the public address, for example `https://homes.example`, so links and embed codes use it. Without it they use the address in the browser.
+
+Set `RESEND_API_KEY`, `EMAIL_FROM` and `SITE_URL` to turn on email (`lib/email.ts`): visit request alerts, password links, "Forgot your password?". Links in emails use `SITE_URL` only, never the address of the request.
 
 Set `LEAD_WEBHOOK_URL` to pass each new lead on, for example to a CRM. It carries buyers' personal details, so use an `https:` address you trust. Without it nothing is sent.

@@ -19,11 +19,11 @@ npx prisma migrate deploy
 npm run dev
 ```
 
-Restore the backup **before** the first `npm run dev`, which adds the demo project to an empty database. If the demo is already there, run `npm run db:stop`, delete the `.postgres` folder and start again from `node scripts/local-db.mjs`.
+Restore the backup **before** the first `npm run dev`, which adds the demo projects to an empty database. If the demo is already there, run `npm run db:stop`, delete the `.postgres` folder and start again from `node scripts/local-db.mjs`.
 
 Then create your account at http://localhost:3000/login.
 
-`prisma/backup/projects-2026-12-31.sql` holds the three projects (Kul Ecoloch, sds, Skyline Residences) with their 8 floor plans, 272 homes and one traced image. It has no accounts and no visit requests.
+`prisma/backup/projects-2026-12-31.sql` holds the four projects (Kul Ecoloch, sds, Skyline Residences, Serenity Villa) with their floor plans, homes and traced images. It has no accounts and no visit requests.
 
 ## Put it on Vercel
 
@@ -34,6 +34,14 @@ Then create your account at http://localhost:3000/login.
 5. Redeploy. Production deployments create and update the tables; preview deployments don't.
 
 Vercel's free plan is for personal, non-commercial use. Client work needs Pro.
+
+## Turn on email (optional)
+
+Email sends an alert for each visit request, password links to teammates, and "Forgot your password?" links. Without it everything else works, and the Team page gives links to send by hand.
+
+1. Create a Resend account at https://resend.com, verify your domain there and create an API key.
+2. In Vercel, under **Settings → Environment Variables**, add `RESEND_API_KEY`, `EMAIL_FROM` (an address on that domain) and `SITE_URL` (the public address, for example `https://homes.example`). All three are needed.
+3. Redeploy, then book a visit to check that the alert arrives.
 
 ## Fill the online database
 
@@ -55,5 +63,5 @@ npm run studio:account -- you@example.com
 
 ## Check it
 
-- Kul Ecoloch and Skyline Residences are public as soon as they are loaded. "sds" is a draft.
+- Kul Ecoloch, Skyline Residences and Serenity Villa are public as soon as they are loaded. "sds" is a draft.
 - Open `/p/kul-ecoloch`, book a visit, sign in at `/login`, find it under **Visit requests**, then delete it.
