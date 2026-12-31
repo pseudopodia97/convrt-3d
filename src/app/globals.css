@@ -1,26 +1,86 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
+/** Too low for a panel and the control bars together, such as a phone on its side. */
+@custom-variant short (@media (max-height: 560px));
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
+  --color-ink: #0e0d0c;
+  --color-ivory: #f4efe6;
+  --color-stone: #b9b1a4;
+  --color-gold: #c8a56a;
+  --color-line: rgb(244 239 230 / 0.14);
+  --font-sans: var(--font-hanken), system-ui, sans-serif;
+  --font-display: var(--font-gilda), Georgia, serif;
+  --animate-sweep: sweep 1.4s ease-in-out infinite;
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+  @keyframes sweep {
+    from {
+      transform: translateX(-100%);
+    }
+    to {
+      transform: translateX(300%);
+    }
   }
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--color-ink);
+  color: var(--color-ivory);
+  font-family: var(--font-sans);
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-gold);
+  outline-offset: 2px;
+}
+
+@utility glass {
+  background: rgb(18 16 14 / 0.58);
+  border: 1px solid var(--color-line);
+  backdrop-filter: blur(24px) saturate(1.2);
+
+  /* Blurring a moving view costs a fifth of the frame rate, so walking through rooms goes without. */
+  [data-walking] & {
+    background: rgb(18 16 14 / 0.74);
+    backdrop-filter: none;
+  }
+}
+
+/** A form input under its label. */
+@utility field {
+  display: block;
+  width: 100%;
+  margin-top: 0.25rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--color-line);
+  border-radius: 0.75rem;
+  background: rgb(14 13 12 / 0.6);
+  color: var(--color-ivory);
+  color-scheme: dark;
+  font-size: 1rem;
+  transition: border-color 150ms;
+
+  &:hover {
+    border-color: rgb(200 165 106 / 0.6);
+  }
+}
+
+/** The one primary action on screen. */
+@utility champagne {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 9999px;
+  background: linear-gradient(180deg, #ecd9b4, #d6b988);
+  color: var(--color-ink);
+  font-size: 0.875rem;
+  font-weight: 600;
+  transition: filter 150ms;
+
+  &:hover {
+    filter: brightness(1.07);
+  }
+
+  &:disabled {
+    opacity: 0.6;
+  }
 }

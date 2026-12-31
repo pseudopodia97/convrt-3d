@@ -1,0 +1,154 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+// The connection URL lives in prisma.config.ts.
+datasource db {
+  provider = "postgresql"
+}
+
+model Organization {
+  id        String    @id @default(cuid())
+  slug      String    @unique
+  name      String
+  createdAt DateTime  @default(now())
+  projects  Project[]
+  users     User[]
+}
+
+/// Someone who can sign in to the studio and edit their organization's projects.
+model User {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  /// Always lower case.
+  email          String       @unique
+  passwordHash   String
+  sessions       Session[]
+  createdAt      DateTime     @default(now())
+
+  @@index([organizationId])
+}
+
+model Session {
+  /// SHA-256 of the token in the cookie, so a leaked database can't be used to sign in.
+  id        String   @id
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+}
+
+model Project {
+  id             String              @id @default(cuid())
+  organizationId String
+  organization   Organization        @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  slug           String              @unique
+  name           String
+  location       Json
+  site           Json
+  templates      FloorPlanTemplate[]
+  units          Unit[]
+  leads          BookingLead[]
+  /// Null for a draft, which only the studio can open.
+  publishedAt    DateTime?
+  createdAt      DateTime            @default(now())
+  updatedAt      DateTime            @updatedAt
+
+  @@index([organizationId])
+}
+
+model FloorPlanTemplate {
+  id                   String  @id @default(cuid())
+  projectId            String
+  project              Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  name                 String
+  bhkLabel             String
+  areaSqFt             Float
+  sourceImageUrl       String?
+  scalePixelsPerMeter  Float
+  walls                Json
+  openings             Json
+  rooms                Json
+  furniture            Json
+  customInteriorGlbUrl String?
+  sortOrder            Int     @default(0)
+  units                Unit[]
+
+  @@index([projectId])
+}
+
+/// Uploaded floor plan drawings, traced over in the studio. Never sent to the public viewer.
+model PlanImage {
+  /// SHA-256 of the data, so the same drawing is stored once however many plans use it.
+  id        String   @id
+  mime      String
+  data      Bytes
+  createdAt DateTime @default(now())
+}
+
+model Unit {
+  id         String            @id @default(cuid())
+  projectId  String
+  project    Project           @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  unitId     String
+  floor      Int
+  templateId String
+  template   FloorPlanTemplate @relation(fields: [templateId], references: [id], onDelete: Restrict)
+  status     UnitStatus        @default(AVAILABLE)
+  priceINR   Int
+  facing     Facing
+
+  @@unique([projectId, unitId])
+  @@index([projectId, floor])
+  @@index([projectId, status])
+}
+
+model BookingLead {
+  id            String   @id @default(cuid())
+  projectId     String
+  project       Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  unitId        String
+  floor         Int
+  name          String
+  email         String
+  phone         String
+  preferredDate String
+  notes         String   @default("")
+  /// The loan the buyer was considering, if they tried the calculator.
+  loanDownPct   Float?
+  loanRatePct   Float?
+  loanYears     Int?
+  loanEmiINR    Int?
+  createdAt     DateTime @default(now())
+  /// Null until someone has got back to the buyer.
+  contactedAt   DateTime?
+
+  @@index([projectId, createdAt])
+}
+
+/// Counts attempts, shared by every copy of the server. See lib/rateLimit.ts.
+model RateLimit {
+  /// SHA-256 of who is being counted, so no addresses are kept.
+  id      String   @id
+  count   Int
+  resetAt DateTime @db.Timestamptz(3)
+
+  @@index([resetAt])
+}
+
+enum UnitStatus {
+  AVAILABLE
+  HOLD
+  SOLD
+}
+
+enum Facing {
+  NORTH
+  EAST
+  SOUTH
+  WEST
+}
