@@ -80,7 +80,7 @@ export function BookingDialog({ slug, projectName, units }: {
           </h2>
           <p className="mt-1 text-sm text-stone">
             {projectName}
-            {booking?.unitId && `, home ${booking.unitId}`}
+            {booking?.unitId && units.length > 1 && `, home ${booking.unitId}`}
           </p>
         </div>
         <button

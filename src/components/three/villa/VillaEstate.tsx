@@ -2,7 +2,7 @@
 
 import { useFrame } from "@react-three/fiber";
 import { useEffect, useMemo, useRef } from "react";
-import { BoxGeometry, BufferAttribute, BufferGeometry, CylinderGeometry, Fog, PlaneGeometry, type Mesh, type MeshBasicMaterial } from "three";
+import { BoxGeometry, BufferAttribute, BufferGeometry, CylinderGeometry, Fog, PlaneGeometry, type Group, type Mesh, type MeshBasicMaterial } from "three";
 import type { Part } from "@/lib/geometry/facade";
 import { isGarden, type Estate } from "@/lib/geometry/villa";
 import { seeded } from "@/lib/materials/proceduralTextures";
@@ -85,17 +85,19 @@ function layOut(e: Estate, site: ProjectSite) {
   }
 
   const trunks: Part[] = [];
+  const farTrunks: Part[] = [];
   const palmTrunks: Part[] = [];
   const crowns: Part[][] = [[], []];
+  const farCrowns: Part[] = [];
   const palms: Part[] = [];
   const hedges: Part[] = [];
   const shrubs: Part[] = [];
   const planters: Part[] = [];
-  const tree = (x: number, z: number, scale: number, y = LAWN) => {
+  const tree = (x: number, z: number, scale: number, far = false) => {
     const h = 2.1 * scale;
-    trunks.push(part(x, y + h / 2, z, 0.26 * scale, h, 0.26 * scale));
+    (far ? farTrunks : trunks).push(part(x, LAWN + h / 2, z, 0.26 * scale, h, 0.26 * scale));
     const size = (3.1 + random()) * scale;
-    crowns[random() > 0.5 ? 1 : 0].push(part(x, y + h + size * 0.3, z, size, size * (0.8 + random() * 0.3), size, random() * 6));
+    (far ? farCrowns : crowns[random() > 0.5 ? 1 : 0]).push(part(x, LAWN + h + size * 0.3, z, size, size * (0.8 + random() * 0.3), size, random() * 6));
   };
   const palm = (x: number, z: number, scale: number) => {
     const h = 5.2 * scale;
@@ -106,6 +108,8 @@ function layOut(e: Estate, site: ProjectSite) {
     for (let x = -hx + 1.6; x <= hx - 1.6; x += 3.4) {
       for (const z of [-hz + 1.7, hz - 1.5]) {
         if (!isGarden(e, x, z, 0.8)) continue;
+        // Kept low in front of the pool, where the house is seen from.
+        if (z > 0 && Math.abs(x) < hx * 0.55) continue;
         if (z > 0) palm(x, z, 0.85 + random() * 0.35);
         else tree(x, z, 0.95 + random() * 0.4);
       }
@@ -167,9 +171,9 @@ function layOut(e: Estate, site: ProjectSite) {
     const out = Math.hypot(hx, hz) + 9 + random() ** 1.4 * 170;
     const [x, z] = [Math.cos(turn) * out, Math.sin(turn) * out];
     if (Math.abs(z + hz + 6) < 6) continue;
-    tree(x, z, 1.2 + random() * 1.5);
+    tree(x, z, 1.2 + random() * 1.5, true);
   }
-  return { boundary, caps, gate, coping, decking, trunks, palmTrunks, crowns, palms, hedges, shrubs, planters, paving, lamps, pools, canopies, posts, lane, houses };
+  return { boundary, caps, gate, coping, decking, trunks, palmTrunks, crowns, palms, hedges, shrubs, planters, paving, lamps, pools, canopies, posts, lane, houses, farTrunks, farCrowns };
 }
 
 /** The plot with its pool, garden and drive, and the hazy surroundings. */
@@ -178,6 +182,7 @@ export function VillaEstate({ estate: e, site }: { estate: Estate; site: Project
   const p = useMemo(() => layOut(e, site), [e, site]);
   const fog = useRef(new Fog("#c3d6e6", 60, 700));
   const pools = useRef<Mesh>(null);
+  const surroundings = useRef<Group>(null);
   const driveway = useMemo(() => {
     const g = new BoxGeometry(e.drive.x1 - e.drive.x0, 0.1, e.drive.z1 - e.drive.z0);
     const { uv, position } = g.attributes;
@@ -195,6 +200,8 @@ export function VillaEstate({ estate: e, site }: { estate: Estate; site: Project
     // Out of reach in the plan, since removing it recompiles every material.
     haze.near = interior.open && interior.walk < 0.5 ? 1e6 : Math.hypot(camera.position.x, camera.position.z) + 30;
     haze.far = haze.near + depth * 0.5;
+    // Seen from above, the plot stands alone like a model.
+    if (surroundings.current) surroundings.current.visible = !interior.open || interior.walk > 0.5;
     if (!pools.current) return;
     const material = pools.current.material as MeshBasicMaterial;
     material.opacity = towerUniforms.night.value * 0.3;
@@ -231,12 +238,16 @@ export function VillaEstate({ estate: e, site }: { estate: Estate; site: Project
       <Instances parts={p.crowns[1]} shape={crownShapes[1]} material={m.crown} castShadow receiveShadow />
       <Instances parts={p.pools} shape={poolOfLight} material={m.pool} renderOrder={1} meshRef={pools} />
 
+      <group ref={surroundings}>
       <HazeDome fog={fog} />
       <mesh material={m.lawn} rotation-x={-Math.PI / 2} position-y={LAWN - 0.06} receiveShadow>
         <circleGeometry args={[2200, 96]} />
       </mesh>
       <Instances parts={p.lane} material={m.asphalt} receiveShadow />
-      <Instances parts={p.houses} material={v.concrete} castShadow receiveShadow />
+      <Instances parts={p.houses} material={v.concrete} />
+      <Instances parts={p.farTrunks} shape={trunkShape} material={m.trunk} />
+      <Instances parts={p.farCrowns} shape={crownShapes[1]} material={m.crown} />
+      </group>
     </>
   );
 }

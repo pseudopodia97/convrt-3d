@@ -1,6 +1,6 @@
-import { Color, MeshStandardMaterial } from "three";
+import { AdditiveBlending, Color, MeshBasicMaterial, MeshStandardMaterial } from "three";
 import { GLOW_MIN } from "@/lib/materials/pbrPresets";
-import { towerUniforms } from "../tower/towerState";
+import { openable, towerUniforms } from "../tower/towerState";
 
 const HASH = `
   float villaHash(vec2 p) {
@@ -63,10 +63,7 @@ function build() {
     timber: patterned(
       new MeshStandardMaterial({ color: "#a5713f", roughness: 0.62 }),
       "timber",
-      `float grain = sin(side * 90.0 + sin(vAt.y * 3.0) * 2.0) * 0.5 + 0.5;
-       float close = 1.0 - clamp(fwidth(side * 90.0) * 0.4, 0.0, 1.0);
-       diffuseColor.rgb *= 1.0 - 0.14 * grain * close;
-       diffuseColor.rgb *= 0.88 + 0.2 * villaHash(vec2(floor(side / 0.125), 2.0));`,
+      `diffuseColor.rgb *= 0.88 + 0.2 * villaHash(vec2(floor(side / 0.125), 2.0));`,
     ),
     decking: patterned(
       new MeshStandardMaterial({ color: "#a98055", roughness: 0.7 }),
@@ -113,9 +110,16 @@ function build() {
     glow: new MeshStandardMaterial({ color: "#f3e3cc", emissive: new Color("#ffb46b"), emissiveIntensity: GLOW_MIN }),
     hedge: new MeshStandardMaterial({ color: "#4f6a3a", roughness: 1 }),
     leaf: new MeshStandardMaterial({ color: "#5e8347", roughness: 0.75, side: 2 }),
-    soil: new MeshStandardMaterial({ color: "#5b4b3b", roughness: 1 }),
+    /** Lamplight in windows seen from the garden. Faded by hand. */
+    pane: new MeshBasicMaterial({ color: "#ffad62", blending: AdditiveBlending, transparent: true, depthWrite: false, opacity: 0, fog: false }),
   };
 }
 
 let shared: ReturnType<typeof build> | undefined;
-export const villaMaterials = () => (shared ??= build());
+export function villaMaterials() {
+  if (!shared) {
+    shared = build();
+    Object.values(shared).forEach((material) => openable(material));
+  }
+  return shared;
+}
