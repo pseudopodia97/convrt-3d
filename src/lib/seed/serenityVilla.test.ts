@@ -3,6 +3,7 @@ import { levelParts, placeLevels, planEstate, stairWell } from "@/lib/geometry/v
 import { pointInPolygon } from "@/lib/geometry/polygon";
 import { buildWalkGrid, standIn } from "@/lib/geometry/walkGrid";
 import { projectSchema } from "@/lib/schema/project";
+import { floorHeightFor } from "@/lib/studio/plan";
 import type { Vec2 } from "@/types/project";
 import { serenityVilla as villa } from "./serenityVilla";
 
@@ -12,6 +13,8 @@ describe("Serenity Villa", () => {
   it("is a valid project", () => {
     expect(projectSchema.safeParse(villa).error).toBeUndefined();
     expect(levels.map((l) => l.number)).toEqual([1, 2, 3]);
+    // Or its settings could never be saved in the studio.
+    expect(villa.site.floorHeightM).toBeGreaterThanOrEqual(floorHeightFor(villa.floorPlanTemplates));
   });
 
   it("can be walked through on every level, and between them by the stairs", () => {

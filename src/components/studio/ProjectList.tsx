@@ -186,7 +186,7 @@ function NewProject({ dialog }: { dialog: RefObject<HTMLDialogElement | null> })
         </label>
         <label>
           City
-          <input name="city" required minLength={2} maxLength={80} defaultValue="Mumbai" className="field" />
+          <input key={String(villa)} name="city" required minLength={2} maxLength={80} defaultValue={villa ? "Goa" : "Mumbai"} className="field" />
         </label>
         <div key={String(villa)} className="grid grid-cols-3 gap-3">
           <label>
