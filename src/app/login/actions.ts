@@ -11,15 +11,15 @@ import { checkPassword, credentialsSchema, hashPassword } from "@/lib/studio/pas
 export type LoginState = { error: string; email: string } | null;
 
 const WINDOW = 15 * 60_000;
-const perAddress = rateLimiter(20, WINDOW);
+const perAddress = rateLimiter("sign-in address", 20, WINDOW);
 // Holds even if someone fakes their address. High, so a stranger can't easily lock the owner out.
-const perEmail = rateLimiter(100, WINDOW);
+const perEmail = rateLimiter("sign-in email", 100, WINDOW);
 
 export async function signIn(_: LoginState, form: FormData): Promise<LoginState> {
   const email = String(form.get("email") ?? "").trim().toLowerCase().slice(0, 254);
   const password = String(form.get("password") ?? "").slice(0, 200);
   const address = (await headers()).get("x-forwarded-for")?.split(",")[0].trim() ?? "unknown";
-  const wait = Math.max(perAddress(address), perEmail(email));
+  const wait = Math.max(...(await Promise.all([perAddress(address), perEmail(email)])));
   if (wait) return { email, error: `Too many attempts. Try again in ${Math.ceil(wait / 60)} minutes.` };
   const user = await db.user.findUnique({ where: { email } });
   if (!(await checkPassword(password, user?.passwordHash)) || !user) return { email, error: "That email and password don't match" };

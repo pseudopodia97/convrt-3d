@@ -1,12 +1,7 @@
-import { execFileSync } from "node:child_process";
-import { mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import path from "node:path";
-import { PrismaBetterSqlite3 } from "@prisma/adapter-better-sqlite3";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { PrismaClient } from "@/generated/prisma/client";
 import { pointInPolygon } from "@/lib/geometry/polygon";
 import { projectSchema } from "@/lib/schema/project";
+import { testDatabase } from "@/lib/testDatabase";
 import { flagshipProject } from "./flagshipProject";
 import { seedFlagship } from "./seedFlagship";
 
@@ -92,24 +87,14 @@ describe("flagship data", () => {
 });
 
 describe("seedFlagship", () => {
-  const dir = mkdtempSync(path.join(tmpdir(), "convrt-seed-"));
-  const url = `file:${path.join(dir, "test.db")}`;
-  let db: PrismaClient;
-
+  let database: ReturnType<typeof testDatabase>;
   beforeAll(() => {
-    execFileSync("npx", ["prisma", "migrate", "deploy"], {
-      env: { ...process.env, DATABASE_URL: url },
-      stdio: "pipe",
-    });
-    db = new PrismaClient({ adapter: new PrismaBetterSqlite3({ url }) });
+    database = testDatabase();
   }, 30_000);
-
-  afterAll(async () => {
-    await db.$disconnect();
-    rmSync(dir, { recursive: true, force: true });
-  });
+  afterAll(() => database.drop());
 
   it("creates once, then preserves edits, until reset", async () => {
+    const { db } = database;
     const where = { slug: flagshipProject.slug };
     expect(await seedFlagship(db)).toBe("created");
     await db.project.update({ where, data: { name: "Edited" } });

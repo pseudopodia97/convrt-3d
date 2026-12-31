@@ -1,14 +1,22 @@
+import { createHash } from "node:crypto";
+import { db } from "./db";
+
 /**
- * Allows `max` calls per key in any `windowMs`. Returns the seconds to wait, or 0 to go ahead.
- * shortcut: counts live in this process, so move them to a shared store when running several.
+ * Allows `max` calls per key in any one window. Returns the seconds to wait, or 0 to go ahead.
+ * Counted in the database, because a host may run several copies of the server.
  */
-export function rateLimiter(max: number, windowMs: number) {
-  const calls = new Map<string, number[]>();
-  return (key: string, now = Date.now()) => {
-    for (const [k, times] of calls) if (now - times[times.length - 1] >= windowMs) calls.delete(k);
-    const recent = (calls.get(key) ?? []).filter((t) => now - t < windowMs);
-    if (recent.length >= max) return Math.ceil((recent[0] + windowMs - now) / 1000);
-    calls.set(key, [...recent, now]);
-    return 0;
+export function rateLimiter(name: string, max: number, windowMs: number, client = db) {
+  return async (key: string, now = Date.now()) => {
+    const id = createHash("sha256").update(`${name}:${key}`).digest("hex");
+    const [at, end] = [new Date(now), new Date(now + windowMs)];
+    // One statement, so calls at the same moment are all counted.
+    const [row] = await client.$queryRaw<{ count: number; resetAt: Date }[]>`
+      INSERT INTO "RateLimit" AS r ("id", "count", "resetAt") VALUES (${id}, 1, ${end})
+      ON CONFLICT ("id") DO UPDATE SET
+        "count" = CASE WHEN r."resetAt" <= ${at} THEN 1 ELSE r."count" + 1 END,
+        "resetAt" = CASE WHEN r."resetAt" <= ${at} THEN ${end} ELSE r."resetAt" END
+      RETURNING "count", "resetAt"`;
+    if (row.count === 1) await client.rateLimit.deleteMany({ where: { resetAt: { lte: at } } });
+    return row.count > max ? Math.max(1, Math.ceil((row.resetAt.getTime() - now) / 1000)) : 0;
   };
 }

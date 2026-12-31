@@ -5,7 +5,7 @@ generator client {
 
 // The connection URL lives in prisma.config.ts.
 datasource db {
-  provider = "sqlite"
+  provider = "postgresql"
 }
 
 model Organization {
@@ -128,6 +128,16 @@ model BookingLead {
   contactedAt   DateTime?
 
   @@index([projectId, createdAt])
+}
+
+/// Counts attempts, shared by every copy of the server. See lib/rateLimit.ts.
+model RateLimit {
+  /// SHA-256 of who is being counted, so no addresses are kept.
+  id      String   @id
+  count   Int
+  resetAt DateTime @db.Timestamptz(3)
+
+  @@index([resetAt])
 }
 
 enum UnitStatus {

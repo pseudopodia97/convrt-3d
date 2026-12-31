@@ -1,3 +1,5 @@
+import { MAX_IMAGE_BYTES } from "./planImage";
+
 /** Opens an image file in the browser. */
 export async function openImage(file: File) {
   const bitmap = await createImageBitmap(file).catch(() => null);
@@ -23,7 +25,9 @@ export async function uploadImage(image: ImageBitmap, size: { width: number; hei
   ctx.translate(canvas.width / 2, canvas.height / 2);
   ctx.rotate((turn * Math.PI) / 2);
   ctx.drawImage(image, -size.width / 2, -size.height / 2, size.width, size.height);
-  const blob = await new Promise<Blob | null>((done) => canvas.toBlob(done, "image/jpeg", 0.88));
+  const encode = (quality: number) => new Promise<Blob | null>((done) => canvas.toBlob(done, "image/jpeg", quality));
+  let blob = await encode(0.88);
+  if (blob && blob.size > MAX_IMAGE_BYTES) blob = await encode(0.6);
   const failed = new Error("The image wasn't uploaded. Check that the server is running, then try again.");
   if (!blob) throw failed;
   const response = await fetch("/api/studio/plan-images", { method: "POST", headers: { "Content-Type": blob.type }, body: blob }).catch(() => null);

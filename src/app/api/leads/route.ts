@@ -6,7 +6,7 @@ import { leadSchema } from "@/lib/schema/lead";
 import { repayment } from "@/lib/units/emi";
 
 /** Generous, because many phones can share one address on a mobile network. */
-const limit = rateLimiter(10, 10 * 60_000);
+const limit = rateLimiter("visit request", 10, 10 * 60_000);
 
 /** Saves a visit request. Only the studio can read them, under Visit requests. */
 export async function POST(request: Request) {
@@ -19,7 +19,7 @@ export async function POST(request: Request) {
     return Response.json({ error: parsed.error.issues[0].message }, { status: 400 });
   }
   // Set by the host. Behind a proxy that passes on what the visitor sends, it can be faked.
-  const wait = limit(request.headers.get("x-forwarded-for")?.split(",")[0].trim() ?? "unknown");
+  const wait = await limit(request.headers.get("x-forwarded-for")?.split(",")[0].trim() ?? "unknown");
   if (wait > 0) {
     return Response.json(
       { error: "Too many requests from this connection. Try again in a few minutes." },

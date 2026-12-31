@@ -1,4 +1,5 @@
-export const MAX_IMAGE_BYTES = 6 * 1024 * 1024;
+/** Vercel refuses requests over 4.5 MB. */
+export const MAX_IMAGE_BYTES = 4 * 1024 * 1024;
 
 /** The kind of image, from its first bytes. SVG is left out because it can carry scripts. */
 export function imageType(data: Uint8Array) {

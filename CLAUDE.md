@@ -6,7 +6,7 @@
 
 ## Commands
 
-- `npm run dev`: applies migrations, seeds the demo project in a new database, starts Next.js
+- `npm run dev`: starts the local database, applies migrations, seeds the demo project in a new database, starts Next.js
 - `npm run typecheck`, `npm run lint`, `npm test`, `npm run build`: all must pass before a milestone is done
 - `npm run db:reseed`: resets the demo project and **deletes its leads**
 - `npm run assets`: re-downloads the CC0 assets listed in `scripts/fetch-assets.mjs`
@@ -114,10 +114,14 @@ Bright, airy luxury interiors with real contrast: fixtures and the sun light the
 ## Version pins
 
 - `three` stays below 0.188 until `postprocessing` supports it.
-- `prisma`, `@prisma/client` and the SQLite adapter must share one version. Prisma 8 has no matching client or SQLite adapter yet.
+- `prisma`, `@prisma/client` and `@prisma/adapter-pg` must share one version, 7.x.
 - drei nests an older `three-mesh-bvh`; never pass BVHs between it and `three-bvh-csg`.
 
 ## Data
+
+Postgres. Without `DATABASE_URL`, `scripts/local-db.mjs` runs the project's own server in `.postgres/` on port 5544. It needs Postgres installed (`brew install postgresql@18`) and stays on until `npm run db:stop`. Tests make and drop their own databases there.
+
+On Vercel, `vercel-build` applies migrations in production deployments only, and nothing seeds the demo. Request bodies there stop at 4.5 MB. JSON columns are `jsonb`, which reorders keys: parse rows with the Zod schemas before comparing them as text.
 
 `cacheComponents` is on: database reads call `connection()` first and sit inside `<Suspense>`.
 
@@ -125,7 +129,7 @@ Bright, airy luxury interiors with real contrast: fixtures and the sun light the
 
 On a new installation `/login` creates the first account in development only. In production, or for more people or a forgotten password, run `npm run studio:account -- someone@example.com`. All accounts share the default organization.
 
-Leads are buyers' personal details. They are read only through `listRequests`, for `/studio/[projectId]/requests`. `POST /api/leads` is the only public write. It allows 10 requests per address in 10 minutes, counted per process.
+Leads are buyers' personal details. They are read only through `listRequests`, for `/studio/[projectId]/requests`. `POST /api/leads` is the only public write. It allows 10 requests per address in 10 minutes, counted in the `RateLimit` table.
 
 Set `SITE_URL` to the public address, for example `https://homes.example`, so links and embed codes use it. Without it they use the address in the browser.
 
