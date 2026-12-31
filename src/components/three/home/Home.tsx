@@ -191,14 +191,16 @@ function Ceilings({ plan }: { plan: FloorPlanTemplate }) {
 }
 
 /** One furnished home in plan coordinates. Calls `onReady` once every texture and model is in. */
-export function Home({ plan, place, grid, facade, onReady }: {
+export function Home({ plan, place, grid, facade, onReady, level }: {
   plan: FloorPlanTemplate;
   place: HomePlace;
   grid: WalkGrid;
   facade: FacadeStyle;
   onReady: () => void;
+  /** One of a villa's levels: only the one being visited reacts, and the villa lights them all itself. */
+  level?: { active: boolean };
 }) {
-  const open = useViewerStore((s) => s.homeOpen);
+  const open = useViewerStore((s) => s.homeOpen) && level?.active !== false;
   const fromAbove = useViewerStore((s) => s.homeView === "PLAN");
   const sizes = useViewerStore((s) => s.showDimensions);
   const furnished = useViewerStore((s) => s.showFurniture);
@@ -209,7 +211,7 @@ export function Home({ plan, place, grid, facade, onReady }: {
   const bounds = { x0: cx - place.width / 2, x1: cx + place.width / 2, y0: cy - place.depth / 2, y1: cy + place.depth / 2 };
   return (
     <>
-      <RoomLamps plan={plan} furnished={furnished} />
+      {!level && <RoomLamps plan={plan} furnished={furnished} />}
       <Suspense fallback={null}>
         {plan.customInteriorGlbUrl ? (
           <InteriorBoundary fallback={generated}>

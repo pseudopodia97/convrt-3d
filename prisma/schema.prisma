@@ -50,6 +50,9 @@ model Project {
   name           String
   location       Json
   site           Json
+  archetype      Archetype           @default(HIGH_RISE_TOWER)
+  /// A villa's levels, from the ground up. Empty for a tower.
+  levels         Json                @default("[]")
   templates      FloorPlanTemplate[]
   units          Unit[]
   leads          BookingLead[]
@@ -108,22 +111,22 @@ model Unit {
 }
 
 model BookingLead {
-  id            String   @id @default(cuid())
+  id            String    @id @default(cuid())
   projectId     String
-  project       Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  project       Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
   unitId        String
   floor         Int
   name          String
   email         String
   phone         String
   preferredDate String
-  notes         String   @default("")
+  notes         String    @default("")
   /// The loan the buyer was considering, if they tried the calculator.
   loanDownPct   Float?
   loanRatePct   Float?
   loanYears     Int?
   loanEmiINR    Int?
-  createdAt     DateTime @default(now())
+  createdAt     DateTime  @default(now())
   /// Null until someone has got back to the buyer.
   contactedAt   DateTime?
 
@@ -138,6 +141,11 @@ model RateLimit {
   resetAt DateTime @db.Timestamptz(3)
 
   @@index([resetAt])
+}
+
+enum Archetype {
+  HIGH_RISE_TOWER
+  LUXURY_VILLA
 }
 
 enum UnitStatus {

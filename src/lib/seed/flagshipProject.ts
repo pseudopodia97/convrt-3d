@@ -465,6 +465,7 @@ export const flagshipProject: ProjectConfig = {
   organizationId: FLAGSHIP_ORG.id,
   slug: "skyline-residences",
   name: "Skyline Residences",
+  archetype: "HIGH_RISE_TOWER",
   location: { city: "Mumbai", lat: 19.076, lng: 72.8777, northAngleDeg: 18 },
   site: {
     plotWidthM: 72,
@@ -475,4 +476,5 @@ export const flagshipProject: ProjectConfig = {
   },
   floorPlanTemplates,
   units: buildUnits(floorPlanTemplates),
+  levels: [],
 };

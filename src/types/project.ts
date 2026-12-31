@@ -7,6 +7,9 @@
 export type Vec2 = [number, number];
 export type Vec3 = [number, number, number];
 
+/** A tower holds many homes on many floors; a villa is one home on a few stacked levels. */
+export type Archetype = "HIGH_RISE_TOWER" | "LUXURY_VILLA";
+export type VillaStyle = "MODERN_CANTILEVER" | "TROPICAL_WOOD" | "HERITAGE_TILE";
 export type FacadeStyle = "GLASS" | "MODERN_CONCRETE" | "TERRACE";
 export type OpeningType = "DOOR" | "WINDOW";
 export type RoomType = "LIVING" | "BEDROOM" | "KITCHEN" | "DINING" | "BATHROOM" | "BALCONY";
@@ -29,6 +32,25 @@ export interface ProjectSite {
   floorHeightM: number;
   facadeStyle: FacadeStyle;
   customExteriorGlbUrl?: string;
+  /** Villas only, from here on. A villa's `towerFloors` is its number of levels. */
+  villaStyle?: VillaStyle;
+  hasPool?: boolean;
+  hasGarage?: boolean;
+  hasDecking?: boolean;
+  hasGarden?: boolean;
+  /** Meters. 0 leaves the plot open. */
+  boundaryWallHeight?: number;
+}
+
+/** One level of a villa. All levels share the same plan coordinates, so their walls line up. */
+export interface VillaLevel {
+  /** 0 is the ground floor. */
+  levelIndex: number;
+  name: string;
+  elevationM: number;
+  templateId: string;
+  /** Centre line of the stairs up to the next level, in plan coordinates. Keep both levels' rooms clear of it. */
+  stair?: { foot: Vec2; head: Vec2; width: number };
 }
 
 /** A feature finish on part of one wall face. */
@@ -74,6 +96,8 @@ export interface RoomDefinition {
   cameraPose: { position: Vec3; target: Vec3 };
   entryWaypoint?: Vec3;
   thumbnailDataUrl?: string;
+  /** An outdoor room with nothing round or over it, such as a pool deck or roof terrace. */
+  openAir?: boolean;
 }
 
 /** Origin is the item's footprint centre at floor level. At rotationY 0 it faces world +Z. */
@@ -113,10 +137,14 @@ export interface ProjectConfig {
   organizationId: string;
   slug: string;
   name: string;
+  archetype: Archetype;
   location: ProjectLocation;
   site: ProjectSite;
   floorPlanTemplates: FloorPlanTemplate[];
+  /** A villa has one, for its price and visit requests. */
   units: UnitInstance[];
+  /** Villas only, from the ground up. */
+  levels: VillaLevel[];
 }
 
 export interface BookingLead {

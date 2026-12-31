@@ -101,10 +101,10 @@ describe("seedFlagship", () => {
 
     expect(await seedFlagship(db)).toBe("exists");
     expect((await db.project.findUnique({ where }))?.name).toBe("Edited");
-    expect(await db.unit.count()).toBe(112);
+    expect(await db.unit.count()).toBe(113);
 
     expect(await seedFlagship(db, { reset: true })).toBe("created");
     expect((await db.project.findUnique({ where }))?.name).toBe(flagshipProject.name);
-    expect(await db.unit.count()).toBe(112);
+    expect(await db.unit.count()).toBe(113);
   });
 });

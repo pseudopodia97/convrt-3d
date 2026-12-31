@@ -45,13 +45,13 @@ export function RoomLamps({ plan, furnished }: { plan: FloorPlanTemplate; furnis
   const spots = useRef<(SpotLight | null)[]>([]);
   const targets = useMemo(() => Array.from({ length: SPOTS }, () => new Object3D()), []);
   const lit = useRef(false);
-  const drawn = useRef({ furnished, frames: 0 });
+  const drawn = useRef({ furnished, plan, frames: 0 });
 
   useFrame((_, delta) => {
     const { lightingPreset } = useViewerStore.getState();
     const dt = Math.min(delta, 0.1);
     const d = drawn.current;
-    if (d.furnished !== furnished) drawn.current = { furnished, frames: 0 };
+    if (d.furnished !== furnished || d.plan !== plan) drawn.current = { furnished, plan, frames: 0 };
     const smooth = lit.current ? 0.4 : 0;
     lit.current = true;
     const redraw = d.frames < SHADOW_FRAMES;
