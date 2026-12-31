@@ -26,9 +26,21 @@ model User {
   email          String       @unique
   passwordHash   String
   sessions       Session[]
+  passwordLinks  PasswordLink[]
   createdAt      DateTime     @default(now())
 
   @@index([organizationId])
+}
+
+/// A one-time link to choose a password, for a new teammate or a forgotten password.
+model PasswordLink {
+  /// SHA-256 of the token in the link.
+  id        String   @id
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+
+  @@index([userId])
 }
 
 model Session {
