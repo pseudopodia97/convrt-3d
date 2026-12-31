@@ -125,7 +125,7 @@ Bright, airy luxury interiors with real contrast: fixtures and the sun light the
 
 On a new installation `/login` creates the first account in development only. In production, or for more people or a forgotten password, run `npm run studio:account -- someone@example.com`. All accounts share the default organization.
 
-Leads have no page or endpoint to read them. `POST /api/leads` is the only public write. It allows 10 requests per address in 10 minutes, counted per process.
+Leads are buyers' personal details. They are read only through `listRequests`, for `/studio/[projectId]/requests`. `POST /api/leads` is the only public write. It allows 10 requests per address in 10 minutes, counted per process.
 
 Set `SITE_URL` to the public address, for example `https://homes.example`, so links and embed codes use it. Without it they use the address in the browser.
 

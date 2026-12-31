@@ -63,6 +63,22 @@ export async function listProjects({ publishedOnly = false } = {}) {
       site: true,
       publishedAt: true,
       _count: { select: { units: true, leads: true } },
+      // Only the ones nobody has answered.
+      leads: { where: { contactedAt: null }, select: { id: true } },
     },
+  });
+}
+
+/** Most visit requests shown at once. shortcut: add pages once a project gets more than this. */
+export const MAX_REQUESTS = 500;
+
+/** Buyers' personal details: only for the project's own organization. Newest first. */
+export async function listRequests(projectId: string) {
+  const { organizationId } = await requireStudio();
+  return db.bookingLead.findMany({
+    where: { projectId, project: { organizationId } },
+    orderBy: { createdAt: "desc" },
+    take: MAX_REQUESTS,
+    omit: { projectId: true },
   });
 }

@@ -7,7 +7,7 @@ import { useEffect } from "react";
 export type SaveMessage = { error: boolean; text: string } | null;
 
 /** The way back, and the parts of a project that can be edited. */
-export function EditorHeader({ projectId, tab, dirty }: { projectId: string; tab: "site" | "plans" | "inventory" | "publish"; dirty: boolean }) {
+export function EditorHeader({ projectId, tab, dirty }: { projectId: string; tab: "site" | "plans" | "inventory" | "publish" | "requests"; dirty: boolean }) {
   useEffect(() => {
     if (!dirty) return;
     const warn = (e: BeforeUnloadEvent) => e.preventDefault();
@@ -22,6 +22,7 @@ export function EditorHeader({ projectId, tab, dirty }: { projectId: string; tab
     { id: "plans", label: "Floor plans", href: `/studio/${projectId}/plans` },
     { id: "inventory", label: "Inventory", href: `/studio/${projectId}/inventory` },
     { id: "publish", label: "Publish", href: `/studio/${projectId}/publish` },
+    { id: "requests", label: "Visit requests", href: `/studio/${projectId}/requests` },
   ];
   return (
     <header className="px-6 pt-6 text-sm text-stone">

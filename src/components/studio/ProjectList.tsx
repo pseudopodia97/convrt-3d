@@ -17,6 +17,8 @@ interface ProjectRow {
   floors: number;
   homes: number;
   leads: number;
+  /** Visit requests nobody has answered yet. */
+  newLeads: number;
   isLive: boolean;
 }
 
@@ -60,6 +62,11 @@ export function ProjectList({ projects, origin }: { projects: ProjectRow[]; orig
                 <p className="mt-1 text-sm text-stone">
                   {p.isLive ? "Published" : <span className="text-gold">Draft</span>}. {p.city}, {count(p.floors, "floor")}, {count(p.homes, "home")}
                 </p>
+                {p.newLeads > 0 && (
+                  <Link href={`/studio/${p.id}/requests`} className="mt-1 inline-block text-sm text-gold underline-offset-4 hover:underline">
+                    {count(p.newLeads, "new visit request")}
+                  </Link>
+                )}
               </div>
               <div className="flex flex-wrap gap-2">
                 <Link href={`/studio/${p.id}`} aria-label={`Edit ${p.name}`} className={action}>Edit</Link>

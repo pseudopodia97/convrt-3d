@@ -359,3 +359,21 @@ export async function savePictures(planId: string, input: Record<string, string>
   if (!saved) return PLAN_GONE;
   revalidatePath("/", "layout");
 }
+
+/** Marks a visit request as answered, or as new again. */
+export async function setContacted(requestId: string, contacted: boolean): Promise<Result> {
+  const user = await currentUser();
+  if (!user) return SIGNED_OUT;
+  const id = idSchema.parse(requestId);
+  const contactedAt = z.boolean().parse(contacted) ? new Date() : null;
+  const { count } = await db.bookingLead.updateMany({ where: { id, project: { organizationId: user.organizationId } }, data: { contactedAt } });
+  if (!count) return { error: "This request no longer exists. Reload the page." };
+  revalidatePath("/", "layout");
+}
+
+export async function deleteRequest(requestId: string): Promise<Result> {
+  const user = await currentUser();
+  if (!user) return SIGNED_OUT;
+  await db.bookingLead.deleteMany({ where: { id: idSchema.parse(requestId), project: { organizationId: user.organizationId } } });
+  revalidatePath("/", "layout");
+}

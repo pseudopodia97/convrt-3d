@@ -47,6 +47,7 @@ async function Projects() {
         floors: siteSchema.parse(p.site).towerFloors,
         homes: p._count.units,
         leads: p._count.leads,
+        newLeads: p.leads.length,
         isLive: p.publishedAt !== null,
       }))}
     />

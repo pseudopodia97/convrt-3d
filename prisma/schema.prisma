@@ -124,6 +124,8 @@ model BookingLead {
   loanYears     Int?
   loanEmiINR    Int?
   createdAt     DateTime @default(now())
+  /// Null until someone has got back to the buyer.
+  contactedAt   DateTime?
 
   @@index([projectId, createdAt])
 }
