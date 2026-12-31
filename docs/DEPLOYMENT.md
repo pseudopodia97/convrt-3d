@@ -10,7 +10,6 @@ Needs Node.js, git and Postgres 18 (`brew install postgresql@18` on a Mac).
 ```bash
 git clone git@github.com:pseudopodia97/convrt-3d.git
 cd convrt-3d
-git switch feat/tower
 npm install
 npx prisma generate
 node scripts/local-db.mjs
