@@ -99,9 +99,9 @@ export interface LevelParts {
   glow: Part[];
   /** One sheet behind each outside window, for its glow after dark. */
   panes: Part[];
-  stair: { treads: Part[]; rods: Part[]; glow: Part[] };
+  stair: { treads: Part[]; rods: Part[]; glow: Part[]; floor: Part[]; rails: [Vec3, Vec3][] };
   /** What lies over this level's rooms, lifted off to see into it. */
-  over: { concrete: Part[]; timber: Part[]; bronze: Part[] };
+  over: { plaster: Part[]; concrete: Part[]; timber: Part[]; bronze: Part[] };
   /** Pitched roof over this level, if it has one: its outline, base height and rise. */
   roof: { box: Box; base: number; rise: number } | null;
 }
@@ -114,7 +114,7 @@ export function levelParts(all: PlacedLevel[], index: number, site: ProjectSite)
   const style = site.villaStyle ?? "MODERN_CANTILEVER";
   const y = level.elevationM;
   const height = Math.max(...plan.walls.map((w) => w.height));
-  const parts: LevelParts = { concrete: [], stone: [], timber: [], bronze: [], glass: [], glow: [], panes: [], stair: { treads: [], rods: [], glow: [] }, over: { concrete: [], timber: [], bronze: [] }, roof: null };
+  const parts: LevelParts = { concrete: [], stone: [], timber: [], bronze: [], glass: [], glow: [], panes: [], stair: { treads: [], rods: [], glow: [], floor: [], rails: [] }, over: { plaster: [], concrete: [], timber: [], bronze: [] }, roof: null };
   const well = below?.level.stair ? stairWell(below.level.stair) : null;
   const ownWell = level.stair ? stairWell(level.stair) : null;
   const toWorld = (p: Vec2) => planToGround(it, p);
@@ -172,6 +172,9 @@ export function levelParts(all: PlacedLevel[], index: number, site: ProjectSite)
     parts.panes.push(part(x, y + o.sillHeight + o.height / 2, z, o.width, o.height, 0.01, Math.atan2(-(wall.end[1] - wall.start[1]), wall.end[0] - wall.start[0])));
   }
 
+  // Rooms stop at the stairs, so the floor and ceiling there are drawn here.
+  if (ownWell && !well) parts.stair.floor.push(slab(boxToWorld(ownWell), y + 0.02, 0.02));
+  if (well && height > 2) parts.over.plaster.push(slab(boxToWorld(well), y + height + 0.03, 0.03));
   if (level.stair) addStair(parts.stair, it, level.stair, (all[index + 1]?.level.elevationM ?? y + site.floorHeightM) - y);
   // A rail round the opening on the level the stairs arrive at.
   if (well && below.level.stair && Math.max(...plan.walls.map((w) => w.height)) > 2) {
@@ -230,6 +233,10 @@ function addStair(parts: LevelParts["stair"], it: PlacedLevel, stair: NonNullabl
   const y = it.level.elevationM;
   const steps = Math.max(3, Math.round(rise / 0.178));
   const [deep, high] = [run / (steps - 1), rise / steps];
+  for (const side of [-1, 1]) {
+    const [ox, oz] = [uz * side * (stair.width / 2 - 0.03), -ux * side * (stair.width / 2 - 0.03)];
+    parts.rails.push([[a[0] + ox, y + high * 0.5 + 0.9, a[1] + oz], [b[0] + ox, y + rise - high * 0.5 + 0.9, b[1] + oz]]);
+  }
   for (let i = 0; i < steps - 1; i++) {
     const [x, z] = [a[0] + ux * (i + 0.5) * deep, a[1] + uz * (i + 0.5) * deep];
     parts.treads.push(part(x, y + (i + 1) * high - 0.035, z, stair.width, 0.07, deep + 0.03, angle));
@@ -238,7 +245,6 @@ function addStair(parts: LevelParts["stair"], it: PlacedLevel, stair: NonNullabl
     for (const side of [-1, 1]) {
       const [px, pz] = [x + uz * side * (stair.width / 2 - 0.03), z - ux * side * (stair.width / 2 - 0.03)];
       parts.rods.push(part(px, y + (i + 1) * high + 0.45, pz, 0.016, 0.9, 0.016, angle));
-      parts.rods.push(part(px, y + (i + 1) * high + 0.92, pz, 0.045, 0.2, deep + 0.01, angle));
     }
   }
 }

@@ -110,7 +110,7 @@ export function VillaHud({ project, embedded }: { project: TowerProject; embedde
       {walking && <div aria-hidden className="absolute inset-x-0 bottom-0 -z-10 h-2/5 bg-linear-to-t from-ink/70 to-transparent" />}
       <TopBar name={project.name} embedded={embedded} detail={`Luxury residence in ${project.location.city}.`} />
       <LevelSelector project={project} />
-      <div className={`flex min-h-0 flex-1 flex-col justify-end sm:justify-start ${walking ? "sm:fixed sm:top-20 sm:right-4 sm:bottom-28 sm:items-end" : ""}`}>
+      <div className={`flex min-h-0 flex-1 flex-col justify-end sm:justify-start ${walking ? "sm:-mt-44" : ""}`}>
         {walking ? (
           <RoomList project={project} />
         ) : inHome ? (
