@@ -5,8 +5,8 @@ import { z } from "zod";
 import type { Prisma } from "@/generated/prisma/client";
 import { db } from "@/lib/db";
 import { roomPicture, siteSchema, templateSchema, unitSchema } from "@/lib/schema/project";
-import { FLAGSHIP_ORG, flagshipProject } from "@/lib/seed/flagshipProject";
-import { requireStudio } from "@/lib/studio/access";
+import { flagshipProject } from "@/lib/seed/flagshipProject";
+import { currentUser } from "@/lib/studio/access";
 import { inventorySchema, MAX_HOMES_PER_FLOOR, swapPlan } from "@/lib/studio/inventory";
 import { areaSqFt, BLANK_PLAN, floorHeightFor, IMAGE_PATH, planSchema, unfinished, withoutPictures, type PlanDraft } from "@/lib/studio/plan";
 import { floorCount, freeSlug, newProjectSchema, resizeUnits, settingsSchema, type NewProject, type Settings } from "@/lib/studio/settings";
@@ -16,6 +16,8 @@ type Result = { error: string } | undefined;
 type Tx = Prisma.TransactionClient;
 
 const idSchema = z.string().min(1);
+/** Returned rather than redirecting, so unsaved work stays on the page. */
+const SIGNED_OUT = { error: "You're signed out. Sign in again in another tab, then retry." };
 const GONE = { error: "This project no longer exists. Reload the page." };
 const PLAN_GONE = { error: "This floor plan no longer exists. Go back to the list of plans." };
 const MAX_PLANS = 30;
@@ -41,7 +43,9 @@ async function slugFor(tx: Tx, name: string) {
 
 /** Starts without floor plans, or with the demo's plans and prices. */
 export async function createProject(input: NewProject): Promise<{ error: string } | { id: string }> {
-  requireStudio();
+  const user = await currentUser();
+  if (!user) return SIGNED_OUT;
+  const { organizationId } = user;
   const parsed = newProjectSchema.safeParse(input);
   if (!parsed.success) return { error: parsed.error.issues[0].message };
   const { name, city, towerFloors } = parsed.data;
@@ -49,10 +53,9 @@ export async function createProject(input: NewProject): Promise<{ error: string 
   const { floorPlanTemplates, units } = parsed.data.plans === "DEMO" ? flagshipProject : { floorPlanTemplates: [], units: [] };
 
   const id = await db.$transaction(async (tx) => {
-    await tx.organization.upsert({ where: { id: FLAGSHIP_ORG.id }, create: FLAGSHIP_ORG, update: {} });
     const project = await tx.project.create({
       data: {
-        organizationId: FLAGSHIP_ORG.id,
+        organizationId,
         slug: await slugFor(tx, name),
         name,
         location: json({ ...location, city, northAngleDeg: 0 }),
@@ -90,10 +93,12 @@ export async function createProject(input: NewProject): Promise<{ error: string 
 
 /** Copies everything except visit requests. */
 export async function duplicateProject(projectId: string): Promise<Result> {
-  requireStudio();
+  const user = await currentUser();
+  if (!user) return SIGNED_OUT;
+  const { organizationId } = user;
   const id = idSchema.parse(projectId);
   const copied = await db.$transaction(async (tx) => {
-    const source = await tx.project.findUnique({ where: { id }, include: { templates: true, units: true } });
+    const source = await tx.project.findUnique({ where: { id, organizationId }, include: { templates: true, units: true } });
     if (!source) return false;
     const name = `${source.name} copy`;
     const project = await tx.project.create({
@@ -132,12 +137,14 @@ export async function duplicateProject(projectId: string): Promise<Result> {
 
 /** Also deletes the project's floor plans, homes and visit requests. */
 export async function deleteProject(projectId: string): Promise<Result> {
-  requireStudio();
+  const user = await currentUser();
+  if (!user) return SIGNED_OUT;
+  const { organizationId } = user;
   const id = idSchema.parse(projectId);
   await db.$transaction(async (tx) => {
     // Units go first: they hold a restricting reference to their floor plan.
-    await tx.unit.deleteMany({ where: { projectId: id } });
-    await tx.project.deleteMany({ where: { id } });
+    await tx.unit.deleteMany({ where: { project: { id, organizationId } } });
+    await tx.project.deleteMany({ where: { id, organizationId } });
     await pruneImages(tx);
   });
   revalidatePath("/", "layout");
@@ -146,14 +153,16 @@ export async function deleteProject(projectId: string): Promise<Result> {
 
 /** Saves the Site and Tower form, adding or removing homes to match the number of floors. */
 export async function saveSettings(projectId: string, input: Settings): Promise<Result> {
-  requireStudio();
+  const user = await currentUser();
+  if (!user) return SIGNED_OUT;
+  const { organizationId } = user;
   const id = idSchema.parse(projectId);
   const parsed = settingsSchema.safeParse(input);
   if (!parsed.success) return { error: parsed.error.issues[0].message };
   const { name, location, site } = parsed.data;
 
   const error = await db.$transaction(async (tx) => {
-    const row = await tx.project.findUnique({ where: { id }, include: { units: true, templates: { select: { walls: true, rooms: true } } } });
+    const row = await tx.project.findUnique({ where: { id, organizationId }, include: { units: true, templates: { select: { walls: true, rooms: true } } } });
     if (!row) return GONE.error;
     const lowest = floorHeightFor(row.templates.map((t) => drawn.parse(t)));
     if (site.floorHeightM < lowest) return `The rooms in this project need a floor height of at least ${lowest} m`;
@@ -178,7 +187,9 @@ export async function saveSettings(projectId: string, input: Settings): Promise<
  * to homes by number, so they stay valid.
  */
 export async function saveInventory(projectId: string, input: UnitInstance[], floors?: number): Promise<Result> {
-  requireStudio();
+  const user = await currentUser();
+  if (!user) return SIGNED_OUT;
+  const { organizationId } = user;
   const id = idSchema.parse(projectId);
   const parsed = inventorySchema.safeParse(input);
   if (!parsed.success) return { error: parsed.error.issues[0].message };
@@ -187,7 +198,7 @@ export async function saveInventory(projectId: string, input: UnitInstance[], fl
   if (!height.success) return { error: height.error.issues[0].message };
 
   const error = await db.$transaction(async (tx) => {
-    const row = await tx.project.findUnique({ where: { id }, select: { site: true, templates: true } });
+    const row = await tx.project.findUnique({ where: { id, organizationId }, select: { site: true, templates: true } });
     if (!row) return GONE.error;
     const plans = new Set(row.templates.map((t) => t.id));
     const site = siteSchema.parse(row.site);
@@ -213,14 +224,16 @@ export async function saveInventory(projectId: string, input: UnitInstance[], fl
 
 /** Adds a floor plan: blank, a copy, or one read from an image. */
 export async function createPlan(projectId: string, start?: { copyOf: string } | { draft: PlanDraft }): Promise<{ error: string } | { id: string }> {
-  requireStudio();
+  const user = await currentUser();
+  if (!user) return SIGNED_OUT;
+  const { organizationId } = user;
   const id = idSchema.parse(projectId);
   const from = start && "copyOf" in start ? idSchema.parse(start.copyOf) : undefined;
   const drawn = start && "draft" in start ? planSchema.safeParse(start.draft) : null;
   if (drawn && !drawn.success) return { error: drawn.error.issues[0].message };
   const fresh = drawn?.data ?? BLANK_PLAN;
   const result = await db.$transaction(async (tx) => {
-    const project = await tx.project.findUnique({ where: { id }, include: { templates: true } });
+    const project = await tx.project.findUnique({ where: { id, organizationId }, include: { templates: true } });
     if (!project) return GONE;
     if (project.templates.length >= MAX_PLANS) return { error: `A project can have up to ${MAX_PLANS} floor plans` };
     const source = project.templates.find((t) => t.id === from);
@@ -245,7 +258,9 @@ export async function createPlan(projectId: string, start?: { copyOf: string } |
 
 /** Saves a drawn floor plan. Homes that use it change with it. */
 export async function savePlan(planId: string, input: PlanDraft): Promise<Result> {
-  requireStudio();
+  const user = await currentUser();
+  if (!user) return SIGNED_OUT;
+  const { organizationId } = user;
   const id = idSchema.parse(planId);
   const parsed = planSchema.safeParse(input);
   if (!parsed.success) return { error: parsed.error.issues[0].message };
@@ -253,7 +268,7 @@ export async function savePlan(planId: string, input: PlanDraft): Promise<Result
 
   const error = await db.$transaction(async (tx) => {
     const row = await tx.floorPlanTemplate.findUnique({
-      where: { id },
+      where: { id, project: { organizationId } },
       select: { walls: true, openings: true, rooms: true, furniture: true, project: { select: { site: true } }, _count: { select: { units: true } } },
     });
     if (!row) return PLAN_GONE.error;
@@ -282,11 +297,13 @@ export async function savePlan(planId: string, input: PlanDraft): Promise<Result
 
 /** Homes that use the plan get `replacementId` instead. */
 export async function deletePlan(planId: string, replacementId?: string): Promise<Result> {
-  requireStudio();
+  const user = await currentUser();
+  if (!user) return SIGNED_OUT;
+  const { organizationId } = user;
   const id = idSchema.parse(planId);
   const nextId = idSchema.optional().parse(replacementId);
   const error = await db.$transaction(async (tx) => {
-    const plan = await tx.floorPlanTemplate.findUnique({ where: { id }, select: { projectId: true } });
+    const plan = await tx.floorPlanTemplate.findUnique({ where: { id, project: { organizationId } }, select: { projectId: true } });
     if (!plan) return null;
     const { projectId } = plan;
     const units = (await tx.unit.findMany({ where: { projectId } })).map((u) => unitSchema.parse(u));
@@ -308,11 +325,13 @@ export async function deletePlan(planId: string, replacementId?: string): Promis
 
 /** Puts a project online, or takes it off again. Later edits to a published project show at once. */
 export async function setPublished(projectId: string, publish: boolean): Promise<Result> {
-  requireStudio();
+  const user = await currentUser();
+  if (!user) return SIGNED_OUT;
+  const { organizationId } = user;
   const id = idSchema.parse(projectId);
   const on = z.boolean().parse(publish);
   const error = await db.$transaction(async (tx) => {
-    const row = await tx.project.findUnique({ where: { id }, select: { _count: { select: { units: true } } } });
+    const row = await tx.project.findUnique({ where: { id, organizationId }, select: { _count: { select: { units: true } } } });
     if (!row) return GONE.error;
     if (on && !row._count.units) return "Add homes under Inventory before publishing";
     await tx.project.update({ where: { id }, data: { publishedAt: on ? new Date() : null } });
@@ -324,12 +343,14 @@ export async function setPublished(projectId: string, publish: boolean): Promise
 
 /** Keeps a picture of each room of a plan, by room id. */
 export async function savePictures(planId: string, input: Record<string, string>): Promise<Result> {
-  requireStudio();
+  const user = await currentUser();
+  if (!user) return SIGNED_OUT;
+  const { organizationId } = user;
   const id = idSchema.parse(planId);
   const pictures = z.record(z.string(), roomPicture).safeParse(input);
   if (!pictures.success) return { error: "The room pictures couldn't be saved" };
   const saved = await db.$transaction(async (tx) => {
-    const row = await tx.floorPlanTemplate.findUnique({ where: { id }, select: { walls: true, rooms: true } });
+    const row = await tx.floorPlanTemplate.findUnique({ where: { id, project: { organizationId } }, select: { walls: true, rooms: true } });
     if (!row) return false;
     const rooms = drawn.parse(row).rooms.map((r) => ({ ...r, thumbnailDataUrl: pictures.data[r.id] ?? r.thumbnailDataUrl }));
     await tx.floorPlanTemplate.update({ where: { id }, data: { rooms: json(rooms) } });

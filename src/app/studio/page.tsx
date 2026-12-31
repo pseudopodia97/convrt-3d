@@ -3,6 +3,7 @@ import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { ProjectList } from "@/components/studio/ProjectList";
+import { SignOut } from "@/components/studio/SignOut";
 import { listProjects } from "@/lib/projects";
 import { locationSchema, siteSchema } from "@/lib/schema/project";
 import { siteOrigin } from "@/lib/siteOrigin";
@@ -13,9 +14,14 @@ export const metadata: Metadata = { title: "Studio", robots: { index: false } };
 export default function StudioPage() {
   return (
     <main className="mx-auto min-h-dvh max-w-5xl px-5 py-8 sm:px-10 sm:py-12">
-      <Link href="/" className="text-sm text-stone transition-colors hover:text-ivory">
-        convrt-3d
-      </Link>
+      <div className="flex items-center justify-between gap-6">
+        <Link href="/" className="text-sm text-stone transition-colors hover:text-ivory">
+          convrt-3d
+        </Link>
+        <Suspense>
+          <Account />
+        </Suspense>
+      </div>
       <Suspense fallback={<p role="status" className="mt-8 text-stone">Loading projects…</p>}>
         <Projects />
       </Suspense>
@@ -23,9 +29,12 @@ export default function StudioPage() {
   );
 }
 
+async function Account() {
+  return <SignOut email={(await requireStudio()).email} />;
+}
+
 async function Projects() {
   await connection();
-  requireStudio();
   const projects = await listProjects();
   return (
     <ProjectList

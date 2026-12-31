@@ -84,7 +84,7 @@ Plan geometry is in meters. Plan `[x, y]` maps to world `[x, 0, y]`; Y is up. `O
 - `/inventory?build=<planId>` opens the form that fills the whole tower: floors, homes of each plan per floor, price per sq ft. `?build=tower` starts from the homes there are. `fillTower` keeps the number and side of homes that stay.
 - Deleting a plan that homes use needs a replacement plan (`swapPlan`). New projects start empty or with the demo's plans.
 - `lib/studio/inventory.ts` has the rules for floor ranges and prices. A home keeps its number for good, because visit requests refer to it.
-- Saving goes through the server actions in `app/studio/actions.ts`. Start every action and page with `requireStudio()`: a production build answers 404 unless `STUDIO_ENABLED=1`.
+- Saving goes through the server actions in `app/studio/actions.ts`. Start every action with `currentUser()` and return `SIGNED_OUT` without one, so unsaved work stays on the page. Pages start with `requireStudio()`, which redirects to `/login`.
 - `/studio/[projectId]/plans` lists floor plans and `/plans/[planId]` edits one. `useStudioStore` holds the plan with undo: pass `edit` a step name to join a drag or typing into one step.
 - `lib/studio/planGeometry.ts` has the drawing rules (snapping, moving walls with what meets them, fitting doors) and `plan.ts` the limits and checks. `unfinished` blocks a plan from being used by homes; `advice` only warns.
 - `lib/studio/autoFurnish.ts` places furniture by `FOOTPRINT`, back to a wall, clear of doors and windows, and rejects anything that blocks a way through. Keep footprints accurate.
@@ -121,7 +121,11 @@ Bright, airy luxury interiors with real contrast: fixtures and the sun light the
 
 `cacheComponents` is on: database reads call `connection()` first and sit inside `<Suspense>`.
 
-There is no login. `/studio` and write APIs must not be deployed publicly, and leads have no public read endpoint. `POST /api/leads` is the only public write. It allows 10 requests per address in 10 minutes, counted per process.
+`lib/studio/access.ts` holds the login: a random token in an http-only cookie, its hash in `Session`, 30 days. Every studio query must filter by the user's `organizationId`; a project id alone is never enough. Drafts in the viewer open only for their own organization. Passwords are hashed in `password.ts`.
+
+On a new installation `/login` creates the first account in development only. In production, or for more people or a forgotten password, run `npm run studio:account -- someone@example.com`. All accounts share the default organization.
+
+Leads have no page or endpoint to read them. `POST /api/leads` is the only public write. It allows 10 requests per address in 10 minutes, counted per process.
 
 Set `SITE_URL` to the public address, for example `https://homes.example`, so links and embed codes use it. Without it they use the address in the browser.
 

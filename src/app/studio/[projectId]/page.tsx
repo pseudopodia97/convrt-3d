@@ -22,7 +22,7 @@ export default function EditorPage({ params }: PageProps<"/studio/[projectId]">)
 
 async function Editor({ params }: Pick<PageProps<"/studio/[projectId]">, "params">) {
   await connection();
-  requireStudio();
+  await requireStudio();
   const project = await getProjectById((await params).projectId);
   if (!project) notFound();
   return <SiteEditor key={project.id} projectId={project.id} saved={toTowerProject(project)} />;

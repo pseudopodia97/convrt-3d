@@ -21,7 +21,7 @@ export default function PlanPage({ params }: PageProps<"/studio/[projectId]/plan
 
 async function Editor({ params }: Pick<PageProps<"/studio/[projectId]/plans/[planId]">, "params">) {
   await connection();
-  requireStudio();
+  await requireStudio();
   const { projectId, planId } = await params;
   const project = await getProjectById(projectId);
   const plan = project?.floorPlanTemplates.find((t) => t.id === planId);

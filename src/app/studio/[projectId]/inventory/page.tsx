@@ -21,7 +21,7 @@ export default function InventoryPage({ params, searchParams }: PageProps<"/stud
 
 async function Editor({ params, searchParams }: PageProps<"/studio/[projectId]/inventory">) {
   await connection();
-  requireStudio();
+  await requireStudio();
   const project = await getProjectById((await params).projectId);
   if (!project) notFound();
   const { build } = await searchParams;

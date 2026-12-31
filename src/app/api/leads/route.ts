@@ -8,7 +8,7 @@ import { repayment } from "@/lib/units/emi";
 /** Generous, because many phones can share one address on a mobile network. */
 const limit = rateLimiter(10, 10 * 60_000);
 
-/** Saves a visit request. There is deliberately no way to read leads back until login exists. */
+/** Saves a visit request. The studio has no page for reading them yet. */
 export async function POST(request: Request) {
   const body: unknown = await request.json().catch(() => null);
   if (typeof body !== "object" || body === null) {

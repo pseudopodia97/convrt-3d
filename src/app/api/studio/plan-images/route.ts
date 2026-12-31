@@ -1,12 +1,12 @@
 import { createHash } from "node:crypto";
 import { db } from "@/lib/db";
-import { requireStudio } from "@/lib/studio/access";
+import { currentUser } from "@/lib/studio/access";
 import { imageType, MAX_IMAGE_BYTES } from "@/lib/studio/planImage";
 import { IMAGE_PATH } from "@/lib/studio/plan";
 
 /** Stores a floor plan drawing to trace over. The body is the image itself. */
 export async function POST(request: Request) {
-  requireStudio();
+  if (!(await currentUser())) return Response.json({ error: "You're signed out. Sign in again in another tab, then retry." }, { status: 401 });
   // Other sites can't send this type without asking first, so they can't upload through a visitor.
   if (!request.headers.get("content-type")?.startsWith("image/")) {
     return Response.json({ error: "Send an image" }, { status: 415 });

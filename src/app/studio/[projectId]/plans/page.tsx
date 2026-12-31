@@ -21,7 +21,7 @@ export default function PlansPage({ params }: PageProps<"/studio/[projectId]/pla
 
 async function Plans({ params }: Pick<PageProps<"/studio/[projectId]/plans">, "params">) {
   await connection();
-  requireStudio();
+  await requireStudio();
   const project = await getProjectById((await params).projectId);
   if (!project) notFound();
   const homes: Record<string, number> = {};

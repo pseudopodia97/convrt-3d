@@ -14,6 +14,32 @@ model Organization {
   name      String
   createdAt DateTime  @default(now())
   projects  Project[]
+  users     User[]
+}
+
+/// Someone who can sign in to the studio and edit their organization's projects.
+model User {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  /// Always lower case.
+  email          String       @unique
+  passwordHash   String
+  sessions       Session[]
+  createdAt      DateTime     @default(now())
+
+  @@index([organizationId])
+}
+
+model Session {
+  /// SHA-256 of the token in the cookie, so a leaked database can't be used to sign in.
+  id        String   @id
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@index([userId])
 }
 
 model Project {

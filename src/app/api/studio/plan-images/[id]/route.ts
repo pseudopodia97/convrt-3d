@@ -1,8 +1,8 @@
 import { db } from "@/lib/db";
-import { requireStudio } from "@/lib/studio/access";
+import { currentUser } from "@/lib/studio/access";
 
 export async function GET(_: Request, { params }: RouteContext<"/api/studio/plan-images/[id]">) {
-  requireStudio();
+  if (!(await currentUser())) return Response.json({ error: "You're signed out. Sign in again in another tab, then retry." }, { status: 401 });
   const image = await db.planImage.findUnique({ where: { id: (await params).id } });
   if (!image) return new Response("Not found", { status: 404 });
   return new Response(image.data, {

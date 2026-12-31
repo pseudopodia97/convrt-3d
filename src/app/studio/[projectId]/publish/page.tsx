@@ -24,7 +24,7 @@ export default function PublishPage({ params }: PageProps<"/studio/[projectId]/p
 
 async function Panel({ params }: Pick<PageProps<"/studio/[projectId]/publish">, "params">) {
   await connection();
-  requireStudio();
+  await requireStudio();
   const found = await getForPublishing((await params).projectId);
   if (!found) notFound();
   const { project, publishedAt } = found;

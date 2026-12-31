@@ -2,7 +2,6 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { RigStage } from "@/components/three/rig/RigStage";
 import { listProjects } from "@/lib/projects";
-import { studioOpen } from "@/lib/studio/access";
 import { locationSchema, siteSchema } from "@/lib/schema/project";
 
 export default function Home() {
@@ -25,7 +24,7 @@ export default function Home() {
 
 async function ProjectList() {
   const projects = await listProjects({ publishedOnly: true });
-  const studio = studioOpen() && (
+  const studio = (
     <Link href="/studio" className="pointer-events-auto mt-6 inline-block text-sm text-stone transition-colors hover:text-ivory">
       Open the studio
     </Link>
